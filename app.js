@@ -35,6 +35,7 @@ const db = {
   range: (a, b) => db.run('meals', 'readonly', o => o.index('date').getAll(IDBKeyRange.bound(a, b))),
 };
 const cfg = { goal: { kcal: 2000, protein: 100, carbs: 250, sugar: 50 }, body: {}, ...JSON.parse(localStorage.getItem('fit_cfg') || '{}') };
+if (!cfg.lfLast) { if (cfg.brand === 'Life Fitness') delete cfg.brand; cfg.lfLast = 1; } // 以前點過 Life Fitness 的話清一次，照新順序排；之後自己選的照舊記住
 const saveCfg = () => localStorage.setItem('fit_cfg', JSON.stringify(cfg));
 const mine = new Set(), myPic = {}; // 我的健身房、我拍的器材照
 const eqOf = id => EQ[id];
@@ -89,6 +90,26 @@ const mealRow = m => {
 /* 可以吃的量 = 基礎代謝（cfg.goal.kcal）＋ 日常活動（cfg.plus，選維持或增肌才有）＋ 當天記的運動。
    運動存在 notes，id 是 move:日期:編號，這樣能直接用日期範圍取，備份也會一起帶走 */
 const moves = (a, b = a) => db.run('notes', 'readonly', o => o.getAll(IDBKeyRange.bound(`move:${a}:`, `move:${b}:\uffff`)));
+// 健身菜單：那天做了哪些器材或動作。id 是 plan:日期:eq（或 ex）:器材（或動作）id，同一天同一項只會有一筆。不影響可以吃的量
+const plans = async (a, b = a) => (await db.run('notes', 'readonly', o => o.getAll(IDBKeyRange.bound(`plan:${a}:`, `plan:${b}:\uffff`)))).filter(p => planOf(p)).sort((x, y) => x.at - y.at);
+const planOf = p => (p.kind === 'eq' ? EQ : EX)[p.ref], planDoes = p => p.kind === 'eq' ? eqDoes(EQ[p.ref]) : areaNames(p.ref) || EX[p.ref].p.map(m => M[m]).join('、');
+const planSays = p => [/^[\d.]+$/.test(p.w || '') ? `${EX[p.kind === 'eq' ? EQ[p.ref].ex[0] : p.ref].type === 'K' ? '阻力或速度' : '重量'} ${p.w}` : p.w, [p.sets && `${p.sets} 組`, p.reps && `${p.sets ? '' : '每組 '}${p.reps} ${p.unit || '下'}`].filter(Boolean).join(' '), p.m && `${p.m} 分鐘`, p.s && `座椅 ${p.s}`, p.t].filter(Boolean).join('・');
+const noteData = () => { const f = $('[data-note]'); return f ? Object.fromEntries([...new FormData(f)].map(([k, v]) => [k, v.trim()])) : {}; };
+const planRow = p => `<div class="plan"><a href="#/${p.kind}/${p.ref}"><b>${esc(planOf(p).zh)}</b><span class="mute">練${planDoes(p)}</span>${planSays(p) ? `<span class="says">${esc(planSays(p))}</span>` : ''}</a><button class="icon" data-unplan="${esc(p.id)}" aria-label="把${esc(planOf(p).zh)}從菜單移除">✕</button></div>`;
+const planBtn = on => `<button class="btn${on ? ' done' : ''}" aria-pressed="${on}" data-plan>${on ? '✓ 已在今天菜單' : '＋ 加入今天菜單'}</button>`;
+async function saveNote() { // 邊打邊存：留給下次帶入；已經在今天菜單的那筆也一起改
+  const f = $('[data-note]'), d = noteData(); for (const k of ['sets', 'reps', 'm']) if (f.elements[k]) d[k] = f.elements[k].value = f.elements[k].value.normalize('NFKC').replace(/\D/g, '');
+  const id = `plan:${dayStr()}:${f.dataset.note}`, on = await db.get('notes', id);
+  await db.put('notes', { id: f.dataset.note, ...d }); if (on) await db.put('notes', { ...on, ...d });
+}
+const planBar = async (kind, ref) => `<div class="addbar" data-kind-ref="${kind}:${ref}">${planBtn(!!await db.get('notes', `plan:${dayStr()}:${kind}:${ref}`))}</div>`;
+async function setPlan(id, add) { // 加入或移除，都能復原
+  const old = add ? null : await db.get('notes', id), [, date, kind, ref] = id.split(':'), v = old || { ...noteData(), id, date, kind, ref, at: Date.now() }, zh = planOf(v).zh;
+  const show = async () => { const bar = $('.addbar'); if (bar) { const on = !!await db.get('notes', `plan:${dayStr()}:${bar.dataset.kindRef}`); bar.innerHTML = planBtn(on); $('[data-note-say]').textContent = noteSay(on); } else { const open = $('#plan')?.open; await render(); if (open && $('#plan')) $('#plan').open = true; } };
+  try { await (add ? db.put('notes', v) : db.del('notes', id)); } catch (e) { return toast('存不進手機：' + e.message); }
+  await show(); if (add && !v.w && !v.sets && !v.m) $('#note')?.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' }); // 還沒填重量，帶他去填
+  toast(add ? `${zh}已加入今天菜單` : `${zh}已從菜單移除`, async () => { await (add ? db.del('notes', id) : db.put('notes', v)); await show(); toast('已復原'); });
+}
 const burn = l => l.reduce((a, m) => a + m.kcal, 0), baseKcal = () => cfg.goal.kcal + (cfg.plus || 0);
 const eqn = (ex, day = curDay) => `<div class="eqn${cfg.plus ? ' long' : ''}"><span><b class="num">${nf(cfg.goal.kcal)}</b>基礎代謝</span>${cfg.plus ? `<i>＋</i><span><b class="num">${nf(cfg.plus)}</b>日常活動</span>` : ''}<i>＋</i><span><b class="num">${nf(ex)}</b>運動</span><i>＝</i><span class="can"><b class="num">${nf(baseKcal() + ex)}</b>${day === dayStr() ? '今天' : '這天'}可以吃</span></div>`;
 const moveRow = m => `<button class="meal" data-mv="${esc(m.id)}"><span class="grow"><b>${esc(m.name)}</b><span class="mute dn">${esc(m.time)}・運動${m.min ? ` ${n0(m.min)} 分鐘` : ''}</span></span><span class="num">＋${nf(m.kcal)}</span></button>`;
@@ -141,7 +162,7 @@ function flow() {
   else wasLeft = null;
 }
 async function vToday() {
-  const ms = (await db.day(curDay)).sort((a, b) => a.time < b.time ? 1 : -1), t = total(ms), g = cfg.goal, mv = await moves(curDay), can = baseKcal() + burn(mv), l = can - t.kcal, day = curDay === dayStr() ? '今日' : dayLabel(curDay);
+  const ms = (await db.day(curDay)).sort((a, b) => a.time < b.time ? 1 : -1), t = total(ms), g = cfg.goal, mv = await moves(curDay), pl = await plans(curDay), can = baseKcal() + burn(mv), l = can - t.kcal, day = curDay === dayStr() ? '今日' : dayLabel(curDay);
   return `<section class="tank${l < 0 ? ' dry' : ''}" id="tank" data-left="${l}" data-can="${can}"><div class="day"><button class="icon" data-day="-1" aria-label="前一天">‹</button><h1>${dayLabel(curDay)}</h1><button class="icon" data-day="1" aria-label="後一天" ${curDay >= dayStr() ? 'disabled' : ''}>›</button></div><div class="lv">${water(l, can)}</div></section>
   ${eqn(burn(mv))}
   <div class="nu bleed">${NUT.slice(1).map(([k, zh]) => `<div class="${k !== 'protein' && t[k] > g[k] ? 'ov' : ''}">${zh}${t.u[k] ? '（至少）' : ''}<br><b class="num">${nf(t[k])}</b> <small>/ ${nf(g[k])} 克</small><u><i style="width:${Math.min(100, t[k] / g[k] * 100 || 0)}%"></i></u></div>`).join('')}</div>
@@ -149,7 +170,8 @@ async function vToday() {
   <div class="act"><a class="btn" href="#/pick">選食物</a><button class="btn sec" data-label>自己輸入</button><button class="btn sec" data-move>＋ 運動</button></div>
   <div class="hd"><h2>${day}吃了什麼${ms.length ? `<small>${nf(t.kcal)} 大卡</small>` : ''}</h2><button data-favs>我的食品</button></div>
   ${ms.map(mealRow).join('') || '<p class="mute">還沒有紀錄。按「選食物」，挑店家或搜尋名稱就能記下第一餐。</p>'}
-  ${mv.length ? `<div class="hd"><h2>${day}運動</h2></div>${mv.map(moveRow).join('')}` : ''}`;
+  ${mv.length ? `<div class="hd"><h2>${day}運動</h2></div>${mv.map(moveRow).join('')}` : ''}
+  ${pl.length ? `<div class="hd"><h2>${day}健身菜單<small>${pl.length} 項</small></h2></div>${pl.map(planRow).join('')}` : ''}`;
 }
 
 /* ── 食物流程 ── */
@@ -454,26 +476,27 @@ function logTurn(n) {
 }
 const leftText = x => { const l = n0(x.can - x.t.kcal); return l < 0 ? `<span class="over-note">超過 ${nf(-l)}</span>` : `<span class="mute">${x.d === dayStr() ? '還有' : '少吃'} ${nf(l)}</span>`; };
 const dayRow = (x, open, fixed) => {
-  const ex = burn(x.mv), tag = fixed ? 'div' : 'button', run = ex ? `運動 ${nf(ex)}` : '';
-  return `<section class="dayr${open ? ' open' : ''}"><${tag} class="dh" ${fixed ? '' : `data-sel="${x.d}" aria-expanded="${open}"`}><span class="grow"><b>${md(x.d)} ${x.d === dayStr() ? '今天' : '週' + wd(x.d)}</b> ${x.ms.length ? leftText(x) : `<span class="mute">${run ? `沒記飲食・${run}` : '沒有紀錄'}</span>`}${x.ms.length && open ? `<span class="mute dn">蛋白質 ${show(x.t, 'protein')}・碳水 ${show(x.t, 'carbs')}・糖 ${show(x.t, 'sugar')} 克</span><span class="mute dn">可以吃 ${nf(x.can)}${run ? `，含${run}` : ''}</span>` : ''}</span>${x.ms.length ? `<span class="num">${nf(x.t.kcal)}</span>` : ''}${fixed ? '' : '<span class="chev" aria-hidden="true">›</span>'}</${tag}>
-  ${open ? `<div class="db">${x.ms.map(mealRow).join('')}${x.mv.map(moveRow).join('')}<div class="two"><button class="btn sec" data-addfood="${x.d}">＋ 記食物</button><button class="btn sec" data-addmove="${x.d}">＋ 記運動</button></div></div>` : ''}</section>`;
+  const ex = burn(x.mv), tag = fixed ? 'div' : 'button', run = [ex ? `運動 ${nf(ex)}` : '', x.pl.length ? `健身 ${x.pl.length} 項` : ''].filter(Boolean).join('・');
+  return `<section class="dayr${open ? ' open' : ''}"><${tag} class="dh" ${fixed ? '' : `data-sel="${x.d}" aria-expanded="${open}"`}><span class="grow"><b>${md(x.d)} ${x.d === dayStr() ? '今天' : '週' + wd(x.d)}</b> ${x.ms.length ? leftText(x) : `<span class="mute">${run ? `沒記飲食・${run}` : '沒有紀錄'}</span>`}${x.ms.length && open ? `<span class="mute dn">蛋白質 ${show(x.t, 'protein')}・碳水 ${show(x.t, 'carbs')}・糖 ${show(x.t, 'sugar')} 克</span><span class="mute dn">可以吃 ${nf(x.can)}${ex ? `，含運動 ${nf(ex)}` : ''}${x.pl.length ? `・健身 ${x.pl.length} 項` : ''}</span>` : ''}</span>${x.ms.length ? `<span class="num">${nf(x.t.kcal)}</span>` : ''}${fixed ? '' : '<span class="chev" aria-hidden="true">›</span>'}</${tag}>
+  ${open ? `<div class="db">${x.ms.map(mealRow).join('')}${x.mv.map(moveRow).join('')}${x.pl.map(planRow).join('')}<div class="two"><button class="btn sec" data-addfood="${x.d}">＋ 記食物</button><button class="btn sec" data-addmove="${x.d}">＋ 記運動</button></div></div>` : ''}</section>`;
 };
 async function vLog() {
-  const now = dayStr(), [a, z] = logSpan(), week = logBy === 'week', kc = logKey === 'kcal', [, zh, u] = NUT.find(n => n[0] === logKey), eat = {}, run = {};
+  const now = dayStr(), [a, z] = logSpan(), week = logBy === 'week', kc = logKey === 'kcal', [, zh, u] = NUT.find(n => n[0] === logKey), eat = {}, run = {}, gy = {};
   for (const m of await db.range(a, z)) (eat[m.date] ??= []).push(m);
   for (const m of await moves(a, z)) (run[m.date] ??= []).push(m);
-  const D = Array.from({ length: gap(a, z) + 1 }, (_, i) => { const d = addDays(a, i), ms = (eat[d] || []).sort((p, q) => p.time < q.time ? -1 : 1), mv = run[d] || [], t = total(ms), can = baseKcal() + burn(mv); return { d, ms, mv, t, can, v: t[logKey], goal: kc ? can : cfg.goal[logKey] }; });
+  for (const p of await plans(a, z)) (gy[p.date] ??= []).push(p);
+  const D = Array.from({ length: gap(a, z) + 1 }, (_, i) => { const d = addDays(a, i), ms = (eat[d] || []).sort((p, q) => p.time < q.time ? -1 : 1), mv = run[d] || [], t = total(ms), can = baseKcal() + burn(mv); return { d, ms, mv, pl: gy[d] || [], t, can, v: t[logKey], goal: kc ? can : cfg.goal[logKey] }; });
   // 今天還沒過完、整天都沒公布這項的，不算進平均
   const blank = x => x.t.u[logKey] && !x.v, val = x => x.ms.length ? blank(x) ? '?' : nf(x.v) : '–', done = D.filter(x => x.ms.length && x.d < now && !blank(x)), tod = D.find(x => x.d === now && x.ms.length), n = done.length, mean = f => done.reduce((p, x) => p + f(x), 0) / n, over = x => logKey !== 'protein' && x.v > x.goal;
   const g = cfg.goal[logKey], runs = D.reduce((p, x) => p + x.mv.length, 0), hit = done.filter(x => logKey === 'protein' ? x.v >= x.goal : x.v > x.goal).length;
   const note = [n ? logKey === 'protein' ? `${hit} 天達標` : hit ? `${hit} 天超過` : '沒有超過' : '', runs ? `運動 ${runs} 次` : ''].filter(Boolean).join('・');
   const sumUp = n || tod ? `<p class="avg">${n ? `${tod ? '今天以前記了' : '記了'} ${n} 天，平均一天` : '今天到目前為止'}<br><span class="num">${n ? nf(mean(x => x.v)) : val(tod)}</span> ${u}${note ? `，${note}` : ''}</p>${D.some(x => x.t.u[logKey]) ? '<p class="mute">有些食物沒公布這項，實際會更多</p>' : ''}` : '<p class="mute" style="margin-top:12px">這段時間還沒有飲食紀錄，點任何一天都可以補記。</p>';
-  if (!week && !D.some(x => x.d === logSel)) logSel = D.filter(x => x.d <= now && (x.ms.length || x.mv.length)).pop()?.d || (logAt ? null : now);
-  const say = x => `${dayLabel(x.d)} ${x.ms.length ? `${zh} ${nf(x.v)} ${u}${over(x) ? '，超過了' : ''}` : '沒有飲食紀錄'}${x.mv.length ? '，有運動' : ''}`, max = Math.max(...D.map(x => Math.max(x.v, x.goal))) * 1.12, H = v => v / max * 100;
+  if (!week && !D.some(x => x.d === logSel)) logSel = D.filter(x => x.d <= now && (x.ms.length || x.mv.length || x.pl.length)).pop()?.d || (logAt ? null : now);
+  const say = x => `${dayLabel(x.d)} ${x.ms.length ? `${zh} ${nf(x.v)} ${u}${over(x) ? '，超過了' : ''}` : '沒有飲食紀錄'}${x.mv.length || x.pl.length ? '，有運動' : ''}`, max = Math.max(...D.map(x => Math.max(x.v, x.goal))) * 1.12, H = v => v / max * 100;
   // 長條是吃掉的，超過的部分紅色。數字寫在長條上面；快碰到虛線時改寫到虛線上面
   const bar = x => { const o = over(x), v = H(x.v), g = H(x.goal), at = v < g - 13 ? v : Math.max(v, g); return `${o ? `<s style="height:${v}%"></s>` : ''}<i style="height:${o ? g : v}%"></i><u style="bottom:${g}%"></u><span class="num${o ? ' over' : ''}" style="bottom:calc(${at}% + 3px)">${val(x)}</span>`; };
   const chart = week ? `<div class="bars">${D.map(x => `<button data-sel="${x.d}" aria-pressed="${x.d === logSel}" aria-label="${say(x)}"><span class="bx">${bar(x)}</span>${x.d === now ? '今天' : '週' + wd(x.d)}<br>${+x.d.slice(8)}</button>`).join('')}</div><p class="mute key">${kc ? '虛線是那天可以吃的量，含運動。紅色是超過的部分' : logKey === 'protein' ? `虛線是目標 ${nf(g)} 克，到了就達標` : `虛線是目標 ${nf(g)} 克，紅色是超過的部分`}</p>`
-    : `<div class="cal">${[...WD].map(w => `<span class="ch">${w}</span>`).join('')}${'<span></span>'.repeat(noon(a).getDay())}${D.map(x => x.d > now ? `<span class="cx off">${+x.d.slice(8)}</span>` : `<button class="cx" data-sel="${x.d}" aria-pressed="${x.d === logSel}" aria-label="${say(x)}"><span class="${x.d === now ? 'now' : ''}${x.mv.length ? ' ran' : ''}">${+x.d.slice(8)}</span><span class="num${over(x) ? ' over' : ''}">${x.ms.length ? val(x) : ''}</span></button>`).join('')}</div><p class="mute key">${[kc ? '紅字是超過的那幾天' : `目標 ${nf(g)} 克${logKey === 'protein' ? '' : '，紅字是超過的那幾天'}`, runs ? '圓點是有運動' : ''].filter(Boolean).join('・')}</p>`;
+    : `<div class="cal">${[...WD].map(w => `<span class="ch">${w}</span>`).join('')}${'<span></span>'.repeat(noon(a).getDay())}${D.map(x => x.d > now ? `<span class="cx off">${+x.d.slice(8)}</span>` : `<button class="cx" data-sel="${x.d}" aria-pressed="${x.d === logSel}" aria-label="${say(x)}"><span class="${x.d === now ? 'now' : ''}${x.mv.length || x.pl.length ? ' ran' : ''}">${+x.d.slice(8)}</span><span class="num${over(x) ? ' over' : ''}">${x.ms.length ? val(x) : ''}</span></button>`).join('')}</div><p class="mute key">${[kc ? '紅字是超過的那幾天' : `目標 ${nf(g)} 克${logKey === 'protein' ? '' : '，紅字是超過的那幾天'}`, runs || D.some(x => x.pl.length) ? '圓點是有運動' : ''].filter(Boolean).join('・')}</p>`;
   const sel = D.find(x => x.d === logSel);
   return `<div class="top"><h1>紀錄</h1><div class="seg">${[['week', '週'], ['month', '月']].map(([k, t]) => `<button data-by="${k}" aria-pressed="${logBy === k}">${t}</button>`).join('')}</div></div>
   <div class="rg"><button class="icon" data-turn="-1" aria-label="${week ? '前 7 天' : '上個月'}">‹</button><b>${week ? `${a.slice(0, 4) === now.slice(0, 4) ? '' : a.slice(0, 4) + '/'}${md(a)} 到 ${md(z)}` : `${+a.slice(0, 4)} 年 ${+a.slice(5, 7)} 月`}</b><button class="icon" data-turn="1" aria-label="${week ? '後 7 天' : '下個月'}" ${logAt ? '' : 'disabled'}>›</button></div>
@@ -491,15 +514,16 @@ const full = e => `${esc(e.zh)}<span class="en">${esc(e.en)}</span>`;
 // 品牌真機：畫面直接用各品牌官方頻道的影片截圖。選過的品牌會記住，下次每台都先看那個牌子
 const at = {}, nowBrand = id => { const l = EQ[id].brands, i = at[id] ?? l.findIndex(r => r.b === cfg.brand); return l[i < 0 ? 0 : i]; };
 const shotOf = (r, x) => r.own?.[x] || r.t, ytPic = (r, q) => `https://i.ytimg.com/vi/${r.v}/${q}.jpg`;
+const LOCAL = new Set(['high-row-machine', 'cable-machine', 'smith-machine']); // 這幾台的真實照片比品牌截圖好認，其他都先放常見品牌的真機
 const isPhoto = f => /^(photo|eq)-/.test(f || ''); // 其他是示意圖
 const thumb = (src, spare) => src ? `<img class="pic${/^https|\/photo-/.test(src) ? ' cut' : ''}" src="${esc(src)}" alt="" loading="lazy"${spare ? ` data-spare="${esc(spare)}"` : ''}>` : '<span class="pic"></span>';
 const eqThumb = (id, x, spare = EQ[id].img) => {
   const local = spare ? 'images/' + spare : '', r = EQ[id].brands && nowBrand(id);
-  return !x && myPic[id] ? thumb(myPic[id]) : !x && isPhoto(EQ[id].img) ? thumb(local) : r ? thumb(ytPic(r, shotOf(r, x).replace(/^(maxres|sd|hq)/, 'mq')), local) : thumb(local);
+  return !x && myPic[id] ? thumb(myPic[id]) : !x && LOCAL.has(id) ? thumb(local) : r ? thumb(ytPic(r, shotOf(r, x).replace(/^(maxres|sd|hq)/, 'mq')), local) : thumb(local);
 };
 const exThumb = (id, e) => e.film ? eqThumb(e.film, id, e.d?.[0] || null) : thumb(e.d ? 'images/' + e.d[0] : '');
 document.addEventListener('error', e => { // 沒網路時抓不到真機畫面，換成手機裡的圖；沒有就留白
-  const i = e.target; if (!i.matches?.('img.cut')) return;
+  const i = e.target; if (i.matches?.('.looks img')) return i.remove(); if (!i.matches?.('img.cut')) return;
   if (i.dataset.spare) { i.src = i.dataset.spare; i.classList.remove('cut'); } else i.replaceWith(Object.assign(document.createElement('span'), { className: 'pic' }));
 }, true);
 // 動作 → 練哪一段（上胸、後肩…）。用做法分的部位（大腿前側）不算
@@ -515,27 +539,69 @@ function eqDoes(e) { // 這台練哪裡：寫到哪一段；整個部位都練�
 }
 const eqRow = (id, e, doing) => `<a href="#/eq/${id}">${eqThumb(id)}<span><b>${full(e)}</b><span class="mute">${doing || `練${eqDoes(e)}`}${mine.has(id) ? '・★ 我的健身房' : ''}</span></span></a>`;
 const exRow = (id, note) => { const e = EX[id]; return `<a href="#/ex/${id}">${exThumb(id, e)}<span><b>${full(e)}</b><span class="mute">${note || esc(e.eq.map(i => EQ[i].zh).slice(0, 3).join('、'))}</span></span><span class="go">›</span></a>`; };
+// 搜尋：叫法不用一字不差。先比名稱（越像排越前面），再列練那個部位的器材；都沒有就給最接近的
+const SAY = [[/坐式|座式|座姿/g, '坐姿'], [/躺式|躺姿/g, '臥式'], [/坐著/g, '坐姿'], [/台|的/g, ''], [/机/g, '機'], [/健身車車/g, '健身車']];
+const GEN = /(訓練機|訓練器|機器|器材|器械|機台|訓練|機|架|器|椅)$/, core = s => { const c = s.replace(GEN, ''); return c.length > 1 ? c : s; };
+const clean = s => SAY.reduce((t, [a, b]) => t.replace(a, b), norm(s)), latin = s => /^[\x00-\x7f]+$/.test(s), wordsOf = s => s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map(w => w.length > 3 ? w.replace(/([^s])s$/, '$1') : w);
+const near = (a, b) => { if (a === b) return true; if (a.length < 5 || Math.abs(a.length - b.length) > 1) return false; let i = 0, x = a.length - 1, y = b.length - 1; while (i < a.length && a[i] === b[i]) i++; while (x >= i && y >= i && a[x] === b[y]) x--, y--; return x - i < 1 && y - i < 1 || x - i === 1 && y - i === 1 && a[i] === b[i + 1] && a[i + 1] === b[i]; }; // 打錯、漏打或對調一個字母
+function like(q, name) { // 0-100，越大越像
+  if (latin(q)) {
+    if (!/[a-z]/i.test(name)) return 0;
+    const a = wordsOf(q), b = wordsOf(name); if (!a.length) return 0;
+    if (norm(q) === norm(name) || a.join() === b.join()) return 100;
+    if (a.every(w => b.some(v => v === w))) return 86 - Math.min(9, b.length - a.length);
+    if (a.every(w => b.some(v => w.length > 1 && v.startsWith(w))) || norm(q).length > 3 && norm(name).startsWith(norm(q))) return 76 - Math.min(9, b.length - a.length);
+    return a.every(w => b.some(v => near(w, v))) ? 60 : 0;
+  }
+  const k = clean(q), n = clean(name), kc = core(k), nc = core(n);
+  if (k === n) return 100; if (kc === nc) return 95;
+  if (n.startsWith(kc)) return 84; if (n.includes(kc)) return 78;
+  if (nc.length > 1 && !latin(nc) && k.includes(nc)) return 70;
+  const cs = [...new Set(kc)]; return cs.length > 1 && cs.every(c => n.includes(c)) ? 64 : 0;
+}
+const best = (q, zh, more) => Math.max(...zh.split('／').map((z, i) => { const n = like(q, z.replace(/（.*?）/g, '')); return n && !i ? n + 3 : n; }), like(q, zh), ...more.map(m => like(q, m)), 0); // 正式名稱比別名優先一點
+const bits = (q, names) => { const cs = [...new Set(core(clean(q)))]; return Math.max(...names.map(n => { const t = clean(n); return cs.filter(c => t.includes(c)).length / cs.length; })); };
+// 部位的說法 → 哪些動作算練到
+const ZONES = [['胸|胸部|胸肌|胸大肌|chest', '胸', x => partOf(EX[x].p[0])?.[0] === 'chest'], ['背|背部|背肌|後背|back', '背', x => EX[x].p.some(m => /lats|midback|lowback|traps/.test(m))], ['背闊肌|背闊|lats', '背闊肌', x => EX[x].p.includes('lats')], ['下背|腰|腰部|後腰|lowerback', '下背', x => EX[x].p.includes('lowback')], ['斜方肌|斜方|traps', '斜方肌', x => EX[x].p.includes('traps')],
+  ['肩|肩膀|肩部|三角肌|shoulder|shoulders', '肩膀', x => EX[x].p.some(m => /delt|rotator/.test(m))], ['手臂|手|arm|arms', '手臂', x => EX[x].p.some(m => /biceps|triceps|forearm/.test(m))], ['二頭|二頭肌|biceps|bicep', '二頭', x => EX[x].p.includes('biceps')], ['三頭|三頭肌|掰掰袖|蝴蝶袖|triceps|tricep', '三頭', x => EX[x].p.includes('triceps')], ['前臂|手腕|forearm', '前臂', x => EX[x].p.includes('forearm')],
+  ['腿|腿部|下半身|大腿|leg|legs', '腿', x => EX[x].p.some(m => /quads|hams|adductors|abductors/.test(m))], ['大腿前側|股四頭|股四頭肌|quads|quad', '大腿前側', x => EX[x].p.includes('quads')], ['大腿後側|腿後|腿後側|腿後肌|hamstring|hams', '大腿後側', x => EX[x].p.includes('hams')], ['大腿內側|內收肌|innerthigh', '大腿內側', x => EX[x].p.includes('adductors')], ['大腿外側|外展肌|outerthigh', '大腿外側', x => EX[x].p.includes('abductors')], ['臀|臀部|屁股|臀大肌|翹臀|glute|glutes|butt', '臀', x => EX[x].p.some(m => /glutes|abductors/.test(m))], ['小腿|小腿肌|calf|calves', '小腿', x => EX[x].p.includes('calves')],
+  ['腹|腹部|腹肌|肚子|小腹|核心|六塊肌|abs|core|abdominal', '腹部', x => EX[x].p.some(m => /abs|obliques/.test(m))], ['側腹|腹斜肌|腰側|人魚線|obliques', '側腹', x => EX[x].p.includes('obliques')], ['有氧|心肺|燃脂|cardio', '心肺', x => EX[x].p.includes('heart')]].map(([w, zh, f]) => [w.split('|'), zh, f]);
+for (const a of Object.values(AREAS)) if (!a.move) for (const i of a.list) if (!ZONES.some(z => z[0].includes(i.full))) ZONES.push([[...new Set([i.full, i.full + '肌'])], i.full, x => i.ex.includes(x)]);
+const zoneOf = q => { const k = norm(q).replace(/^(練|鍛鍊)/, ''), c = k.replace(/(訓練機|機器|器材|器械|訓練|運動|機|的)+$/, ''); return ZONES.find(z => z[0].includes(k) || z[0].includes(c)); };
+const FIXED = i => /^(machine|plate|cable)$/.test(EQ[i].kind || 'machine'), share = (i, f) => EQ[i].ex.filter(f).length / EQ[i].ex.length; // 專練那裡的固定器械排前面
+function find(q) {
+  const E = Object.entries(EQ).map(([i, e]) => [i, best(q, e.zh, [e.en, ...(e.alias || []), ...(e.find || [])])]), X = Object.keys(EX).map(i => [i, best(q, EX[i].zh, [EX[i].en])]);
+  const zone = zoneOf(q), cut = l => { const t = Math.max(0, ...l.map(x => x[1])); return l.filter(x => x[1] > 0 && (t < 95 || x[1] >= 70)).sort((a, b) => b[1] - a[1]); };
+  let eqs = cut(E).map(x => x[0]), exs = cut(X).map(x => x[0]), part = [], almost = [];
+  if (zone) { eqs = eqs.filter(i => EQ[i].ex.some(zone[2])); part = Object.keys(EQ).filter(i => !eqs.includes(i) && EQ[i].ex.some(zone[2])).sort((a, b) => FIXED(b) - FIXED(a) || share(b, zone[2]) - share(a, zone[2]) || BYFIX(a, b)); }
+  if (!eqs.length && !exs.length && !part.length && !latin(q)) almost = Object.entries(EQ).map(([i, e]) => [i, bits(q, [e.zh, ...(e.alias || []), ...(e.find || [])])]).filter(x => x[1] >= .5).sort((a, b) => b[1] - a[1]).slice(0, 6).map(x => x[0]);
+  return { eqs, exs, part, almost, zone };
+}
+let qAll = false;
 function results() {
-  const k = norm(q); if (!k) return '';
-  const has = (...t) => norm(t.join('|')).includes(k);
-  const eqs = Object.entries(EQ).filter(([, e]) => has(e.zh, e.en, ...(e.alias || []), ...e.ex.flatMap(x => AX[x] || []), ...eqMuscles(e).map(words))), exs = Object.keys(EX).filter(i => has(EX[i].zh, EX[i].en, ...(AX[i] || []), ...EX[i].p.map(words)));
-  return `${eqs.length ? `<h2>器材（${eqs.length}）</h2><div class="list">${eqs.map(([i, e]) => eqRow(i, e)).join('')}</div>` : ''}${exs.length ? `<h2>動作（${exs.length}）</h2><div class="list">${exs.map(i => exRow(i)).join('')}</div>` : ''}${eqs.length + exs.length ? '' : `<p class="card mute" style="margin-top:14px">找不到「${esc(q)}」。換個說法，或清掉搜尋，改用身體部位找。</p>`}`;
+  if (!norm(q)) return '';
+  const { eqs, exs, part, almost, zone } = find(q), rows = l => `<div class="list">${l.map(i => eqRow(i, EQ[i])).join('')}</div>`, xs = qAll ? exs : exs.slice(0, 5);
+  return `${eqs.length ? `<h2>器材（${eqs.length}）</h2>${rows(eqs)}` : ''}${part.length ? `<h2>${eqs.length ? '其他' : ''}練${zone[1]}的器材（${part.length}）</h2>${rows(part)}` : ''}${almost.length ? `<p class="mute" style="margin-top:14px">沒有叫「${esc(q)}」的器材，最接近的是這些：</p>${rows(almost)}` : ''}
+  ${exs.length ? `<h2>動作（${exs.length}）</h2><div class="list">${xs.map(i => exRow(i)).join('')}</div>${xs.length < exs.length ? `<button class="btn sec wide" data-allex style="margin-top:12px">看全部 ${exs.length} 個動作</button>` : ''}` : ''}
+  ${eqs.length + part.length + almost.length + exs.length ? '' : `<p class="card mute" style="margin-top:14px">找不到「${esc(q)}」。也可以打機器上印的英文，例如 Leg Press。</p>`}
+  <a class="btn sec wide" href="#/m/all" data-pics style="margin-top:20px">都不是？看圖找器材</a>`;
 }
 let gKind = '';
 const kindList = () => { const l = Object.entries(EQ).filter(([i, e]) => !gKind || (e.kind || 'machine') === gKind); return `<p class="mute" style="margin:10px 0">${l.length} 種</p><div class="list">${l.map(([i, e]) => eqRow(i, e)).join('')}</div>`; };
 // 器材首頁和各部位是同一頁：上面選部位，中間圖和細分並排，下面列器材和動作。gAt 記得上次看的部位
 let gAt = 'chest';
 const BYFIX = (a, b) => /^(machine|plate|cable)$/.test(EQ[b].kind || 'machine') - /^(machine|plate|cable)$/.test(EQ[a].kind || 'machine') || EQ[a].ex.length - EQ[b].ex.length; // 固定器械排前面，專練這裡的再往前
-function vGym(id, sub) {
+async function vGym(id, sub) {
+  const pl = await plans(dayStr());
   const my = [...mine].filter(eqOf); q = asked().trim();
   if (!id) [id, sub] = gAt.split('/'); if (id === 'my' && !my.length || !/^(all|my)$/.test(id) && !PARTS.some(p => p[0] === id)) id = 'chest'; gAt = sub ? `${id}/${sub}` : id;
   const tabs = [['all', '全部器材'], ...(my.length ? [['my', '★ 我的健身房']] : []), ...PARTS];
   const body = id === 'all' ? `<div class="pick zone solo bleed">${figure()}<p class="mute" style="text-align:center;margin-top:8px">直接點身體，看那裡怎麼練</p></div>
-  <h2>看圖找器材</h2><div class="chips scroll">${[['', '全部'], ...Object.entries(KINDS)].map(([k, z]) => `<button class="chip" data-kind="${k}" aria-pressed="${k === gKind}">${z}</button>`).join('')}</div><div id="kinds">${kindList()}</div>`
+  <h2>看圖找器材</h2><p>機器上印的是哪個牌子？選了照片會跟著換。</p><div class="chips" style="margin:8px 0 14px">${['Hammer Strength', 'Matrix', 'Life Fitness'].map(b => `<button class="chip" data-gymbrand="${b}" aria-pressed="${cfg.brand === b}">${b}</button>`).join('')}</div><div class="chips scroll">${[['', '全部'], ...Object.entries(KINDS)].map(([k, z]) => `<button class="chip" data-kind="${k}" aria-pressed="${k === gKind}">${z}</button>`).join('')}</div><div id="kinds">${kindList()}</div>`
     : id === 'my' ? `<h2>我的健身房（${my.length}）</h2><div class="list">${my.map(i => eqRow(i, eqOf(i))).join('')}</div>` : partBody(id, sub);
   return `${finder('<h1 style="margin:4px 0 12px">想練哪裡</h1>', 'q', '搜尋器材、動作或部位', '搜尋器材、動作或部位', q)}
   <div id="res">${results()}</div>
-  <div id="browse" ${q ? 'hidden' : ''}><div class="chips scroll" id="parts" style="margin-top:12px">${tabs.map(x => `<a class="chip" href="#/m/${x[0]}" ${x[0] === id ? 'aria-current="true"' : ''} data-replace>${x[1]}</a>`).join('')}</div>${body}
+  <div id="browse" ${q ? 'hidden' : ''}>${pl.length ? `<details class="today" id="plan"><summary><span><b>今天的菜單（${pl.length}）</b><span class="mute">${esc(pl.map(p => planOf(p).zh).join('、'))}</span></span></summary>${pl.map(planRow).join('')}</details>` : ''}<div class="chips scroll" id="parts" style="margin-top:12px">${tabs.map(x => `<a class="chip" href="#/m/${x[0]}" ${x[0] === id ? 'aria-current="true"' : ''} data-replace>${x[1]}</a>`).join('')}</div>${body}
   ${id === 'all' ? '' : '<a class="btn sec wide" href="#/m/all" data-replace style="margin-top:20px">不知道名字？看圖找器材</a>'}</div>`;
 }
 const page0 = () => { const [, p, id] = location.hash.split('/'); return p === 'pick' ? id ? '#/pick' : '#/today' : p === 'credits' ? '#/set' : '#/gym'; }; // 沒有上一頁時該回哪裡
@@ -555,10 +621,16 @@ const hitCard = (hi, lo, main) => { const on = [...hi, ...lo].some(m => m !== 'h
 const steps = a => `<ol class="steps">${a.map(s => `<li><span>${esc(s)}</span></li>`).join('')}</ol>`;
 const bad = a => `<ul class="plain">${a.map(s => `<li>${esc(s)}</li>`).join('')}</ul>`;
 const yt = t => `https://www.youtube.com/results?search_query=${encodeURIComponent(t)}`;
-async function noteCard(id) {
-  const n = await db.get('notes', id) || {};
-  return `<h2>我的設定</h2><form class="card" data-note="${esc(id)}"><div class="two"><label class="f">上次重量<input name="w" value="${esc(n.w)}" placeholder="例如 20 公斤"></label><label class="f">座椅／插銷位置<input name="s" value="${esc(n.s)}" placeholder="例如 第 4 格"></label></div><label class="f">備註<input name="t" value="${esc(n.t)}"></label><button class="btn sec wide">記住</button>${n.at ? `<p class="mute" style="margin-top:8px">上次更新 ${esc(n.at)}</p>` : ''}</form>`;
+// 本次紀錄：跟今天菜單一起存。欄位先帶入上次的，有變再改；已經在菜單裡的話，改了就直接存
+async function noteCard(kind, ref, old) { // old：以前記在動作頁的那一份
+  const key = `${kind}:${ref}`, n = await db.get('notes', key) || old && await db.get('notes', old) || {}, on = await db.get('notes', `plan:${dayStr()}:${key}`), type = EX[kind === 'eq' ? EQ[ref].how?.[0] || EQ[ref].ex[0] : ref].type;
+  const v = on || n, prev = (await db.run('notes', 'readonly', o => o.getAll(IDBKeyRange.bound('plan:', `plan:${dayStr()}:`)))).filter(p => p.kind === kind && p.ref === ref && planSays(p)).pop(), f = (k, zh, ph, num) => `<label class="f">${zh}<input name="${k}" value="${esc(v[k])}" placeholder="${ph}"${num ? ' inputmode="numeric"' : ''} autocomplete="off"></label>`;
+  const time = /^[KM]$/.test(type), unit = /^(H2|T1)$/.test(type) ? '秒' : '下';
+  return `<h2 id="note">本次紀錄</h2><form class="card" data-note="${esc(key)}">${prev ? `<p style="margin-bottom:10px"><b>上次 ${md(prev.date)}</b>　${esc(planSays(prev))}</p>` : ''}
+  <div class="two">${type === 'K' ? f('w', '本次阻力或速度', '例如 5') : f('w', '本次重量', '例如 20 公斤')}${time ? f('m', '幾分鐘', '例如 20', 1) : `<fieldset class="sr"><legend>幾組幾${unit}</legend><input name="sets" value="${esc(v.sets)}" placeholder="3" inputmode="numeric" autocomplete="off" aria-label="幾組"><span>組</span><input name="reps" value="${esc(v.reps)}" placeholder="${unit === '秒' ? 30 : 10}" inputmode="numeric" autocomplete="off" aria-label="每組幾${unit}"><span>${unit}</span><input type="hidden" name="unit" value="${unit}"></fieldset>`}${f('s', '座椅／插銷位置', '例如 第 4 格')}${f('t', '備註', '可以不填')}</div>
+  <p class="mute" data-note-say>${noteSay(on)}</p></form>`;
 }
+const noteSay = on => on ? '已在今天菜單，改了會自動存。' : '按「加入今天菜單」就會一起記住。';
 // 長得像、容易走錯的器材
 const ALIKE = [['chest-press', 'shoulder-press-machine', 'incline-press-machine', 'decline-press-machine'], ['adductor', 'abductor'], ['leg-extension-machine', 'seated-leg-curl-machine', 'lying-leg-curl-machine'], ['row-machine', 'chest-press', 'high-row-machine', 'seated-row-cable'], ['lat-pulldown-machine', 'high-row-machine', 'pullover-machine'], ['pec-deck', 'lateral-raise-machine'], ['ab-machine', 'low-back-extension-machine', 'torso-rotation'], ['leg-press-machine', 'hack-squat-machine', 'pendulum-machine'], ['smith-machine', 'power-rack'], ['upright-bike-machine', 'spin-bike-machine', 'recumbent-bike-machine', 'air-bike-machine'], ['elliptical-machine', 'stepper-machine', 'stair-machine'], ['biceps-machine', 'preacher-bench', 'triceps-machine'], ['captains-chair', 'dip-bars', 'assisted-machine'], ['roman-chair', 'decline-ab-bench'], ['seated-calf', 'standing-calf'], ['rower-machine', 'ski-machine'], ['hip-thrust', 'glute-kickback']];
 const alike = id => [...new Set(ALIKE.filter(g => g.includes(id)).flat())].filter(i => i !== id && EQ[i]);
@@ -566,27 +638,46 @@ const videoBox = v => `<button class="video" data-yt="${v.v}" aria-label="播放
 function film(id, x = '') {
   const e = EQ[id], r = nowBrand(id), spare = x && EX[x].d ? EX[x].d[0] : e.img;
   return `<div class="film" data-film="${id}" data-x="${x}"><button class="video" data-yt="${r.v}" aria-label="播放 ${esc(r.b)} 官方影片" style="background-image:url(${ytPic(r, shotOf(r, x))})${spare ? `,url(images/${spare})` : ''}"><span class="play"><svg width="26" height="26" viewBox="0 0 24 24"><path d="M7 4l14 8-14 8z" fill="currentColor"/></svg></span></button>
-  ${e.brands.length > 1 ? `<div class="chips scroll" role="group" aria-label="選品牌">${e.brands.map((b, i) => `<button class="chip" data-brand="${i}" aria-pressed="${b === r}">${esc(b.b)}${e.brands.some(o => o !== b && o.b === b.b) ? ' ' + esc(b.s.split('，').pop()) : ''}</button>`).join('')}</div>` : ''}
-  <p class="mute">${esc(r.b)} ${esc(r.s)}，品牌官方影片（英文）</p>${r.u ? `<p class="links"><a href="${esc(r.u)}" target="_blank" rel="noopener">看 ${esc(r.b)} 官網的產品照</a></p>` : ''}</div>`;
+${e.brands.length > 1 ? `<p style="margin-top:12px">你那台長得像哪一個？</p><div class="looks" role="group" aria-label="選長得像的品牌">${e.brands.map((b, i) => `<button data-brand="${i}" aria-pressed="${b === r}"><img src="${esc(ytPic(b, shotOf(b, x).replace(/^(maxres|sd|hq)/, 'mq')))}" alt="" loading="lazy">${esc(b.b)}${e.brands.some(o => o !== b && o.b === b.b) ? ' ' + esc(b.s.split('，').pop()) : ''}</button>`).join('')}</div>` : ''}
+  <p class="mute">${esc(r.b)} ${esc(r.s)}，影片是英文${r.u ? `・<a href="${esc(r.u)}" target="_blank" rel="noopener" style="text-decoration:underline">官網照片</a>` : ''}</p></div>`;
 }
 const vidHead = v => /[\u4e00-\u9fff]/.test(v.t) ? '中文教學' : '影片教學';
+const LOAD = {
+  pin: ['重量片中間有一根可以拔出來的短棒（插銷）。插在哪一格，就是舉那一格的重量，越下面越重。', '第一次插最上面第 1 或第 2 格，試做 10 下。很輕鬆就往下移一格，做到第 10 下有點吃力、姿勢還穩，就是你的重量。'],
+  plate: ['這台要自己把槓片掛上去，有兩邊的，兩邊要一樣重。', '第一次先不掛，試做 10 下。很輕鬆再每邊加 2.5 或 5 公斤，做到第 10 下有點吃力、姿勢還穩，就是你的重量。'],
+  both: ['有重量片的機型：拔出中間的短棒（插銷），插在哪一格就是舉那一格的重量，越下面越重。要掛槓片的機型：自己掛，兩邊一樣重。', '第一次用最輕的，試做 10 下。很輕鬆就加一格，或每邊加 2.5 到 5 公斤，做到第 10 下有點吃力、姿勢還穩，就是你的重量。'],
+  assist: ['這台跟其他機器相反：重量是在幫你，數字越大越輕鬆。', '做不到 8 下就把重量加大，能輕鬆做超過 12 下就把重量減小。'],
+};
+const fixes = l => l.some(s => s.includes('→')) ? `<dl class="fix">${l.map(s => { const [a, b] = s.split('→'); return `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`; }).join('')}</dl>` : bad(l);
+function howTo(id, x) { // 站在機器前從上往下照著做：調整、動作、重量、感覺
+  const e = EQ[id], a = EX[x], w = LOAD[e.load];
+  return `<div class="how" data-id="${id}"><h2 id="how">怎麼做</h2>${e.how.length > 1 ? `<div class="chips" style="margin-bottom:6px">${e.how.map(i => `<button class="chip" data-how="${i}" aria-pressed="${i === x}">${esc(EX[i].zh)}</button>`).join('')}</div>` : ''}
+  <h3>先調整</h3>${steps(a.setup)}<h3>${e.kind === 'cardio' ? '開始' : '動作'}</h3>${steps(a.steps)}
+  <div class="feel"><b>做對的感覺</b>${esc(a.feel)}</div>
+  <h2>做幾下${w ? '、多重' : ''}</h2><p><b>${SETS[a.type]}</b></p>${w ? `<p style="margin-top:8px">${w[0]}</p><p style="margin-top:8px">${w[1]}</p>` : ''}
+  <h2>感覺怪怪的？</h2>${fixes(a.bad)}
+  ${a.v ? `<h2 id="vid">${vidHead(a.v)}</h2>${videoBox(a.v)}<p class="mute" style="margin-top:6px">${esc(a.v.t)}（${esc(a.v.c)}）</p>` : ''}</div>`;
+}
 async function vEq(id) {
   const e = eqOf(id); if (!e) return `${back('找不到')}<p class="card">這個器材不存在。</p>`;
-  const list = e.ex.map(x => ({ id: x, ...EX[x] })), hi = [...new Set(list.flatMap(x => x.p))], lo = [...new Set(list.flatMap(x => x.s))].filter(m => !hi.includes(m));
-  const groups = PARTS.map(p => [p[1], list.filter(x => partOf(x.p[0]) === p)]).filter(g => g[1].length);
-  const pic = myPic[id] || (e.brands && !isPhoto(e.img) ? '' : 'images/' + e.img), vid = list.find(x => x.v), al = alike(id), src = myPic[id] ? '你拍的照片' : /^my-/.test(e.img || '') ? '示意圖，紅色是你會動到的部位。每家品牌外型會有差' : '每家品牌外型會有差';
+  const list = e.ex.map(x => ({ id: x, ...EX[x] })), hi = [...new Set(list.flatMap(x => x.p))], lo = [...new Set(list.flatMap(x => x.s))].filter(m => !hi.includes(m)), rest = list.filter(x => !e.how?.includes(x.id));
+  const groups = PARTS.map(p => [p[1], rest.filter(x => partOf(x.p[0]) === p)]).filter(g => g[1].length);
+  const pic = myPic[id] || (e.brands && !LOCAL.has(id) ? '' : 'images/' + e.img), al = alike(id), src = myPic[id] ? '你拍的照片' : '每家品牌外型會有差', v = e.how && EX[e.how[0]].v;
   return `${back(full(e))}
   <h2>能練到的部位</h2>${hitCard(hi, lo, eqDoes(e))}
   ${pic ? `<img class="hero" src="${esc(pic)}" alt="${esc(e.zh)}"><p class="mute" style="margin-top:8px">${src}</p>` : film(id)}
-  <div class="row" style="margin-top:12px"><button class="btn sec grow" data-mine="${esc(id)}">${mine.has(id) ? '★ 我的健身房' : '☆ 我的健身房'}</button><button class="btn sec" data-mypic="${esc(id)}">${myPic[id] ? '重拍' : '換成我拍的'}</button>${myPic[id] ? `<button class="btn sec" data-rmpic="${esc(id)}">刪照片</button>` : ''}</div>
-  <h2>怎麼認出這台</h2><p>${esc(e.look)}</p>
-  ${al.length ? `<h3>不是這台？長得像的還有</h3><div class="alike">${al.map(i => `<a href="#/eq/${i}">${eqThumb(i)}<span>${esc(EQ[i].zh)}</span></a>`).join('')}</div>` : ''}
-  ${pic && e.brands ? `<h2>品牌官方影片</h2>${film(id)}` : ''}
-  ${vid ? `<h2>${vidHead(vid.v)}</h2>${videoBox(vid.v)}<p class="mute" style="margin-top:6px">${esc(vid.zh)}・${esc(vid.v.t)}（${esc(vid.v.c)}）</p>` : ''}
+  <p style="margin-top:10px"><b>怎麼認：</b>${esc(e.look)}</p>
+  <div class="row" style="margin-top:12px">${v ? `<button class="btn sec grow" data-jump="vid">${/[\u4e00-\u9fff]/.test(v.t) ? '中文影片' : '教學影片'}</button>` : ''}${al.length ? '<button class="btn sec grow" data-jump="alike">不是這台</button>' : ''}</div>
+  ${e.how ? howTo(id, e.how[0]) : ''}
   <div class="warn" style="margin-top:18px"><b>先注意安全</b>${esc(e.safe)}</div>
-  <h2>使用前先調整</h2>${steps(e.setup)}
-  <h2>這個器材可以做的動作（${list.length}）</h2>${groups.map(([z, xs]) => `<h3>${z}</h3><div class="list">${xs.map(x => exRow(x.id, (areaNames(x.id) ? areaNames(x.id) + '・' : '') + (x.s.length ? '也會練到：' + x.s.map(m => M[m]).join('、') : LV[x.lv]))).join('')}</div>`).join('')}
-  ${await noteCard('eq:' + id)}<p class="links"><a href="${yt(e.zh + ' 使用教學')}" target="_blank" rel="noopener">在 YouTube 找更多中文教學</a></p>${e.alias?.length ? `<p class="mute" style="margin-top:14px">也有人叫它：${esc(e.alias.join('、'))}</p>` : ''}`;
+  ${e.how ? '' : `<h2>使用前先調整</h2>${steps(e.setup)}`}
+  ${groups.length ? `<h2>${e.how ? `這台還能做（${rest.length}）` : `選一個動作，看怎麼做（${rest.length}）`}</h2>${groups.map(([z, xs]) => `<h3>${z}</h3><div class="list">${xs.map(x => exRow(x.id, (areaNames(x.id) ? areaNames(x.id) + '・' : '') + (x.s.length ? '也會練到：' + x.s.map(m => M[m]).join('、') : LV[x.lv]))).join('')}</div>`).join('')}` : ''}
+  ${al.length ? `<h2 id="alike">不是這台？長得像的還有</h2><div class="alike">${al.map(i => `<a href="#/eq/${i}">${eqThumb(i)}<span>${esc(EQ[i].zh)}</span></a>`).join('')}</div>` : ''}
+  ${pic && e.brands ? `<h2>品牌官方影片</h2>${film(id)}` : ''}
+  ${await noteCard('eq', id)}
+  <div class="row" style="margin-top:12px"><button class="btn sec grow" data-mine="${esc(id)}">${mine.has(id) ? '★ 我的健身房' : '☆ 我的健身房'}</button><button class="btn sec" data-mypic="${esc(id)}">${myPic[id] ? '重拍' : '換成我拍的'}</button>${myPic[id] ? `<button class="btn sec" data-rmpic="${esc(id)}">刪照片</button>` : ''}</div>
+  <p class="links"><a href="${yt(e.zh + ' 使用教學')}" target="_blank" rel="noopener">在 YouTube 找更多中文教學</a></p>${e.alias?.length ? `<p class="mute" style="margin-top:14px">也有人叫它：${esc(e.alias.join('、'))}</p>` : ''}
+  ${await planBar('eq', id)}`;
 }
 async function vEx(id) {
   const e = EX[id]; if (!e) return `${back('找不到')}<p class="card">這個動作不存在。</p>`;
@@ -597,11 +688,12 @@ async function vEx(id) {
   <div style="margin-top:12px">${e.v ? `${e.film ? `<h2>${vidHead(e.v)}</h2>` : ''}${videoBox(e.v)}<p class="mute" style="margin-top:6px">${esc(e.v.t)}（${esc(e.v.c)}）</p>` : e.film ? '' : '<p class="card mute">這個動作還沒有挑到合適的影片，可以用下面的連結找。</p>'}
   <p class="links">${e.v ? `<a href="https://www.youtube.com/watch?v=${e.v.v}" target="_blank" rel="noopener">在 YouTube 開啟</a>` : ''}<a href="${yt(e.zh.replace(/（.*?）/g, '') + ' 教學')}" target="_blank" rel="noopener">找中文教學影片</a></p></div>
   ${e.lv === 3 ? '<div class="warn" style="margin-top:12px"><b>這是進階動作</b>第一次做請找教練在旁邊看，先用空槓或徒手。</div>' : ''}
-  <h2>怎麼做</h2>${steps(e.steps)}
+  ${e.setup ? `<h2>先調整（${esc(EQ[e.on].zh)}）</h2>${steps(e.setup)}` : ''}<h2>怎麼做</h2>${steps(e.steps)}${e.feel ? `<div class="feel"><b>做對的感覺</b>${esc(e.feel)}</div>` : ''}
   <h2>做多少</h2><div class="card">${SETS[e.type]}${'SHIC'.includes(e.type) ? '<p class="mute">重量選到做完還覺得能再做 2-3 下就對了。每組都輕鬆做滿，下次再加一點。</p>' : ''}</div>
-  <h2>常見錯誤</h2>${bad(e.bad)}<h2>小訣竅</h2><p>${esc(e.tip)}</p>
+  <h2>${e.feel ? '感覺怪怪的？' : '常見錯誤'}</h2>${fixes(e.bad)}<h2>小訣竅</h2><p>${esc(e.tip)}</p>
   <div class="warn" style="margin-top:14px"><b>什麼時候要停</b>關節刺痛、胸悶、頭暈，馬上停下來。肌肉痠是正常的，刺痛不是。</div>
-  <h2>可以用這些器材做</h2><div class="list">${e.eq.map(i => eqRow(i, EQ[i])).join('')}</div>${await noteCard('ex:' + id)}`;
+  <h2>可以用這些器材做</h2><div class="list">${e.eq.map(i => eqRow(i, EQ[i])).join('')}</div>${await (e.on && EQ[e.on].ex.length === 1 ? noteCard('eq', e.on, 'ex:' + id) : noteCard('ex', id))}
+  ${await (e.on && EQ[e.on].ex.length === 1 ? planBar('eq', e.on) : planBar('ex', id))}`;
 }
 
 /* ── 設定 ── */
@@ -672,7 +764,7 @@ const finder = (top, id, ph, label, v) => `<div class="find ${v.trim() ? 'on' : 
 const askBox = () => $('#pq') || $('#q');
 function showAsk() {
   const i = askBox(), on = !!i.value.trim(); $('.find').classList.toggle('on', on); $('[data-clr]').hidden = !on;
-  if (i.id === 'pq') { pq = i.value; pn = 60; pickList(); } else { q = i.value.trim(); $('#res').innerHTML = results(); $('#browse').hidden = !!q; }
+  if (i.id === 'pq') { pq = i.value; pn = 60; pickList(); } else { q = i.value.trim(); qAll = false; $('#res').innerHTML = results(); $('#browse').hidden = !!q; }
 }
 function onAsk() {
   const v = askBox().value, h = location.hash; asks[h] = v; sessionStorage.fit_ask = JSON.stringify(asks); showAsk();
@@ -727,6 +819,12 @@ document.addEventListener('click', async e => {
     const d = b.dataset.sel, row = b.matches('.dh'); logSel = row && logSel === d ? null : d; await render();
     if (!row) $('.dayr.open')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
+  else if (t('[data-plan]')) { const k = t('.addbar').dataset.kindRef, on = t('[data-plan]').getAttribute('aria-pressed') === 'true'; setPlan(`plan:${dayStr()}:${k}`, !on); }
+  else if (b = t('[data-unplan]')) setPlan(b.dataset.unplan, false);
+  else if (t('[data-allex]')) { qAll = true; $('#res').innerHTML = results(); }
+  else if (b = t('[data-how]')) { const e = b.closest('.how'); e.outerHTML = howTo(e.dataset.id, b.dataset.how); }
+  else if (b = t('[data-jump]')) $('#' + b.dataset.jump)?.scrollIntoView({ behavior: 'smooth' });
+  else if (b = t('[data-gymbrand]')) { cfg.brand = b.dataset.gymbrand; for (const k in at) delete at[k]; saveCfg(); $$('[data-gymbrand]').forEach(c => c.setAttribute('aria-pressed', c === b)); $('#kinds').innerHTML = kindList(); }
   else if (b = t('[data-brand]')) { const f = b.closest('.film'), id = f.dataset.film; at[id] = +b.dataset.brand; cfg.brand = EQ[id].brands[at[id]].b; saveCfg(); f.outerHTML = film(id, f.dataset.x); $(`.film [data-brand="${at[id]}"]`)?.focus({ preventScroll: true }); }
   else if (b = t('[data-yt]')) { const d = document.createElement('div'); d.className = 'video'; d.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${b.dataset.yt}?autoplay=1&playsinline=1&rel=0" title="教學影片" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`; b.replaceWith(d); }
   else if (b = t('.zoom path[data-area]')) { const id = b.dataset.area, [part, cur] = gAt.split('/'); if (AREAS[part].list.some(x => x.id === id)) { stay = true; history.replaceState(null, '', `#/m/${part}${cur === id ? '' : '/' + id}`); render(); } }
@@ -734,12 +832,13 @@ document.addEventListener('click', async e => {
 });
 document.addEventListener('input', e => {
   if (e.target === askBox()) return onAsk();
+  if (e.target.closest?.('[data-note]')) return saveNote().catch(x => toast('存不進手機：' + x.message));
   const k = e.target.dataset?.fi; if (!k) return;
   const v = e.target.value.normalize('NFKC').replace(/\D/g, ''); if (v !== e.target.value) e.target.value = v;
   if (v) flt[k] = +v; else delete flt[k]; pn = 60; pickList();
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches?.('[data-fi]')) { doneNum(); fltOpen = false; pickList(); } });
-document.addEventListener('submit', async e => { const f = e.target.closest('[data-note]'); if (!f) return; e.preventDefault(); await db.put('notes', { id: f.dataset.note, ...Object.fromEntries(new FormData(f)), at: dayStr() }); toast('記住了'); });
+document.addEventListener('submit', e => { if (e.target.closest('[data-note]')) { e.preventDefault(); document.activeElement?.blur(); } });
 let seenDay = dayStr();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && seenDay !== dayStr()) { if (curDay === seenDay) curDay = dayStr(); seenDay = dayStr(); if (!sheet.open) render(); } }); // 隔天再打開要換到新的一天
 async function loadGym() { mine.clear(); for (const n of await db.all('notes')) { if (n.id === 'gym') n.list.forEach(i => mine.add(i)); else if (n.id.startsWith('pic:')) myPic[n.id.slice(4)] = n.img; } }

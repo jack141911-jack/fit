@@ -1,6 +1,6 @@
 // 有網路就拿最新版；3 秒沒回應或離線就用手機裡的版本（健身房地下室也能查教學）
 importScripts('precache.js');
-const CACHE = 'fit-v3';
+const CACHE = 'fit-v7';
 const SHELL = ['./', 'index.html', 'style.css', 'data.js', 'foods.js', 'precache.js', 'figure.js', 'app.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(async c => { await c.addAll(SHELL); await Promise.allSettled(self.IMAGES.map(u => c.add(u))); }).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(
