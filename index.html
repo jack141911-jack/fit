@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>練吃</title>
+<meta name="description" content="選食物記錄飲食、看圖學健身器材">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="練吃">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="color-scheme" content="light">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="view" tabindex="-1"></main>
+<nav id="tabs" aria-label="主選單">
+  <a href="#/today"><svg viewBox="0 0 24 24"><path d="M12 3.5c3.6 4.3 6 7.3 6 10.5a6 6 0 0 1-12 0c0-3.2 2.4-6.2 6-10.5z"/></svg>今日</a>
+  <a href="#/log"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>紀錄</a>
+  <a href="#/gym"><svg viewBox="0 0 24 24"><path d="M2 12h20M6 6v12M9 8v8M18 6v12M15 8v8"/></svg>器材</a>
+  <a href="#/set"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>設定</a>
+</nav>
+<dialog id="sheet"></dialog>
+<div id="toast" role="status"></div>
+<input id="cam" type="file" accept="image/*" capture="environment" hidden>
+<input id="restore" type="file" accept="application/json,.json" hidden>
+<script src="data.js"></script>
+<script src="foods.js"></script>
+<script src="figure.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
