@@ -99,3 +99,14 @@
 @media(max-width:360px){.teach .body{gap:8px}.teach .body svg{height:88px}.teach .body b{font-size:15px}.teach .body i{font-size:13px}}
 .teach .stop a,.teach p a{text-decoration:underline;text-underline-offset:2px}
 .teach .video{margin-top:20px}
+
+.teach .fly-film{margin:22px 0}
+.teach .fly-thumbnail{flex:none;width:68px;height:64px;background:#172635 url("../videos/pec-deck-fly.jpg?v=2") center 48%/cover;border-radius:10px}
+.teach .fly-film small{display:block;font-size:13px;line-height:1.5;color:var(--mute);margin-top:3px}
+.teach .fly-icon{margin-left:auto;min-width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#23786e;color:white}
+.teach .fly-icon:after{content:"▶";font-size:13px}
+.teach .fly-film[open] .fly-icon:after{content:"⌃";font-size:20px}
+.teach .fly-film[open] .fly-thumbnail,.teach .fly-film[open] small{display:none}
+.teach .fly-film summary{cursor:pointer;display:flex;align-items:center;gap:12px;background:var(--soft,#ebf6f3);padding:10px 12px;list-style:none;border-radius:14px}
+.teach .fly-film summary::-webkit-details-marker{display:none}
+.teach .fly-film video{display:block;width:min(100%,330px,calc((100svh - 195px)*.5625));min-width:min(155px,100%);aspect-ratio:9/16;margin:4px auto 10px;border-radius:15px;background:#101d29}

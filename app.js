@@ -11,7 +11,7 @@ const dayLabel = s => s === dayStr() ? '今天' : s === addDays(dayStr(), -1) ? 
 const NUT = [['kcal', '熱量', '大卡'], ['protein', '蛋白質', '克'], ['carbs', '碳水', '克'], ['sugar', '糖', '克']];
 const FIELDS = ['kcal', 'protein', 'carbs', 'sugar', 'fat'];
 const PARTS = [['chest', '胸', ['chest', 'upperchest']], ['back', '背', ['lats', 'midback', 'lowback', 'traps']], ['shoulder', '肩', ['frontdelt', 'sidedelt', 'reardelt', 'rotator']], ['biceps', '二頭', ['biceps']], ['triceps', '三頭', ['triceps']], ['forearm', '前臂', ['forearm']], ['quads', '大腿前側', ['quads']], ['hams', '大腿後側', ['hams']], ['inner', '大腿內側', ['adductors']], ['glutes', '臀', ['glutes', 'abductors']], ['calves', '小腿', ['calves', 'shin']], ['core', '核心', ['abs', 'obliques']], ['neck', '脖子', ['neck']], ['cardio', '有氧', ['heart']], ['recovery', '放鬆', ['recovery']]];
-const M = { chest: '胸部', upperchest: '上胸', lats: '背闊肌', midback: '中背', lowback: '下背', traps: '斜方肌', frontdelt: '前肩', sidedelt: '側肩', reardelt: '後肩', rotator: '旋轉肌群', biceps: '二頭', triceps: '三頭', forearm: '前臂', quads: '大腿前側', hams: '大腿後側', glutes: '臀部', adductors: '大腿內側', abductors: '側臀（臀中肌）', calves: '小腿', shin: '小腿前側', neck: '脖子', abs: '腹肌', obliques: '側腹', heart: '心肺', recovery: '放鬆' };
+const M = { chest: '胸部', upperchest: '上胸', lats: '背闊肌', midback: '中背', lowback: '下背', traps: '斜方肌', frontdelt: '前肩', sidedelt: '側肩', reardelt: '後肩', rotator: '旋轉肌群', biceps: '二頭', triceps: '三頭', forearm: '前臂', hipflexors: '髖屈肌', quads: '大腿前側', hams: '大腿後側', glutes: '臀部', adductors: '大腿內側', abductors: '側臀（臀中肌）', calves: '小腿', shin: '小腿前側', neck: '脖子', abs: '腹肌', obliques: '側腹', heart: '心肺', recovery: '放鬆' };
 const KINDS = { machine: '固定式器械', cable: '滑輪', plate: '掛片式器械', free: '自由重量', body: '徒手／支架', small: '小器材', cardio: '有氧' };
 const LV = ['', '新手可做', '有點難度', '進階，先找教練'];
 const partOf = m => PARTS.find(p => p[2].includes(m));
@@ -692,6 +692,15 @@ const alike = id => [...new Set(ALIKE.filter(g => g.includes(id)).flat())].filte
 // 教學頁：內容和版面在 lessons/，這裡接上今天菜單、本次紀錄、自己的照片、長得像的器材
 const photoOf = id => { const l = EQ[id].brands || [], i = l.length ? l.indexOf(nowBrand(id)) : 0; return l[i]?.pic ? i : Math.max(0, l.findIndex(b => b.pic)); };
 const noOne = t => `${back('找不到')}<p class="card">${t}</p>`;
+document.addEventListener('toggle',event=>{
+  const panel=event.target;
+  if(!panel.matches?.('details.fly-film')) return;
+  if(panel.open) {
+    panel.scrollIntoView({block:'start'});
+    panel.querySelector('video')?.play().catch(()=>{}); // 若瀏覽器阻擋播放，保留原生控制列
+  }
+  else panel.querySelector('video')?.pause();
+},true);
 async function lesson(id, x, o) { // o.top 標題、o.pick 換掉最上面的選單、o.more 最下面多放的
   const e = EQ[id], al = alike(id), ref = refOf(id, x), olds = [...(EX[x].eq[0] === id ? ['ex:' + x] : []), ...(ref !== id && e.ex[0] === x ? ['eq:' + id] : [])];
   const pic = myPic[id] ? `<img class="own" src="${esc(myPic[id])}" alt="你拍的${esc(e.zh)}"><p class="mute" style="margin-top:6px">你拍的這台。下面是官網照片，號碼是要調的地方。</p>` : '';

@@ -29,31 +29,47 @@ const GP=[['胸',['chest','upperchest']],['背',['lats','midback','lowback','tra
 const grp=x=>GP.findIndex(g=>g[1].includes(EX[x].p[0]));
 const lesson=(eq,ex,b)=>{const f=LS.E[eq+'/'+ex]||LS.E[ex];return typeof f==='function'?f(b,eq):f};
 /* o：pick 換掉最上面的選單（動作頁用）、mine 自己拍的照片、under 照片下面多放的東西 */
+const supervised=new Set(['neck-4way','turkish-get-up','ground-base-high-pull','kb-clean','kb-swing','box-jump','assisted-nordic','reverse-hyper','good-morning']);
 const page=(m,x,b,o={})=>{if(m==='pec-deck')return FLY(x,o);const e=EQ[m],y=EX[x],M={...(LS.M[m]||{}),...(LS.M[m]?.bs?.[b]||{})},Lx=lesson(m,x,b);
  const L={...Lx,...(Lx.on?.[m]||{})},br=e.brands?.[b],pc=pic(m,b,M),co=parse(M.br?.[b]??M.co);
  const yp=L.p||y.p,ys=L.s||y.s;let steps=(L.steps||(typeof M.s==='function'?M.s(b,x):M.s)||[]).filter(Boolean);const xs=L.set||[];steps=steps.concat(xs);
  const tagged=pc?steps.filter(s=>co[s[0]]):[],num=s=>steps.indexOf(s)+1;
  const many=e.ex.length>6,btn=(k)=>`<button data-x="${k}" aria-pressed="${k===x}">${LS.SN?.[k]||EX[k].zh}</button>`;
  const parts=e.ex.length<2?'':many?`<p class="gp">想練哪裡</p><div class="row">${GP.map((g,i)=>{const h=e.ex.filter(k=>grp(k)===i);return h.length?`<button data-x="${i===grp(x)?x:h[0]}" aria-pressed="${i===grp(x)}">${g[0]}</button>`:''}).join('')}</div><p class="gp gp2">動作</p><div class="row">${e.ex.filter(k=>grp(k)===grp(x)).map(btn).join('')}</div>`:`<p class="gp">這台可以練</p><div class="row">${e.ex.map(btn).join('')}</div>`;
+ const restricted=x==='leg-press-calf-raise'||(m==='hack-squat-machine'&&x==='smith-calf-raise');
+ if(restricted)return `<div class="pt">${o.pick??parts}<p class="warnln"><b>${m==='hack-squat-machine'?'哈克機':'腿推機'}提踵 · 需確認機型</b><br>尚未確認這款踏板與止擋適合提踵。請先使用專用提踵機，不要在負重時移腳或讓腳跟懸在踏板外。若要使用這台，先請教練核對原廠允許的動作及防滑、止擋和回鎖方式。</p></div>${o.mine||''}${o.under||''}${LS.stop('knee')}`;
+ if(supervised.has(x))L.ask='請先由合格教練現場確認動作能力、起始阻力及安全退出方式，再嘗試這項動作。<br>'+L.ask;
+ const refs=[];
+ if(ys.includes('hipflexors'))refs.push(['https://pubmed.ncbi.nlm.nih.gov/39518756/','髖屈肌活動研究']);
+ if(x.includes('leg-press'))refs.push(['https://pmc.ncbi.nlm.nih.gov/articles/PMC7369968/','腿推肌電研究綜述']);
+ if(x.includes('calf'))refs.push(['https://pmc.ncbi.nlm.nih.gov/articles/PMC10753835/','坐姿與站姿提踵研究']);
+ if(x==='bird-dog')refs.push(['https://www.acefitness.org/resources/everyone/exercise-library/14/bird-dog/','ACE 鳥狗式']);
+ if(x==='trx-y-fly')refs.push(['https://journals.sagepub.com/doi/10.1177/10538127251320329','Y 字上舉研究（非特定懸吊帶）']);
+ if(L.rg==='heart')refs.push(['https://www.cdc.gov/physicalactivity/basics/measuring/index.html','CDC 談話測試']);
+ L.src=[...(L.src||[]),...refs];
+ if(ys.includes('hipflexors'))L.one+=' 髖屈肌帶動大腿靠近軀幹，腹肌協助控制骨盆與軀幹。大腿前側出力不一定是錯誤。';
+ if(x==='bird-dog'){L.main='核心穩定（腹部與背部）';L.ok='骨盆保持水平、腰部不塌，無須追求下背痠感。'}
+ if(x==='seated-calf-machine')L.one+=' 屈膝時比目魚肌仍會出力，腓腸肌也會參與。';
+ if(['standing-calf-machine','smith-calf-raise','db-calf-raise'].includes(x))L.one+=' 站姿伸膝通常更有利於訓練腓腸肌，比目魚肌也會參與。';
  const brs=(e.brands||[]).filter(v=>v.pic);const brand=brs.length>1?`<p class="gp">你眼前是哪一台（看機器上的字）</p><div class="les">${e.brands.map((v,i)=>v.pic?`<button data-b="${i}" aria-pressed="${i===b}">${v.b}<small>${v.s||''}</small></button>`:'').join('')}</div>`:'';
  const D=y.type,set=L.much||SET[D]||SET.S,fe=L.fe||[];
  const alt=(e.kind==='cardio'||L.alt===0)?'':ys.filter(k=>LS.ALT[k]&&!LS.ALT[k][1].includes(m)&&!yp.includes(k)).slice(0,3).map(k=>LS.MN[k].replace(/（.*/,'')+'→'+(k==='reardelt'&&m==='cable-machine'?'滑輪後肩飛鳥':LS.ALT[k][0])).join('；');const kind=e.kind,up=L.up||(kind==='cable'||e.load==='pin'?'下次再往下加一格；有小加重片就先用小的。':kind==='plate'?'下次兩邊各加最小的一片。':/dumbbell|kettlebell/.test(m)||/^db-|^kb-/.test(x)?'下次換重一級的。':kind==='free'||m==='smith-machine'?'下次兩邊各加最小的一片。':'下次每組多做 1、2 下，再做難一點的版本。');
  const v=br?.v,vy=y.v?.v,own=v&&e.ex.length<4;
  return`<div class="pt">${o.pick??parts}<div class="body">${LS.man(yp,L.lo||ys)}<div><i><span class="dot" style="background:var(--hi)"></span>主要練</i><b>${L.main||names(yp)}</b></div>${ys.length?`<div><i><span class="dot" style="background:var(--lo)"></span>也會練到</i><b>${L.also||names(ys)}</b></div>`:''}</div>
- <p class="also">${e.ex.length>1?`<b style="color:var(--ink)">${L.zh||y.zh}：</b>`:''}${L.one}</p>${L.more||''?`<p class="also">${L.more}</p>`:''}${alt?`<p class="also">「也會練到」的地方只是幫忙，練得不多。想加強：${alt}。</p>`:''}${brand}</div>${o.mine||''}
+ <p class="also">${e.ex.length>1?`<b style="color:var(--ink)">${L.zh||y.zh}：</b>`:''}${L.one}</p>${L.more||''?`<p class="also">${L.more}</p>`:''}${alt?`<p class="also">若想另外加強這些部位，可參考：${alt}。</p>`:''}${brand}</div>${o.mine||''}
  <div class="pic">${pc?photo(pc,tagged.map(s=>co[s[0]]),tagged.map(num)):y.d?`<img src="images/${y.d[0]}" alt="${y.zh}">`:''}</div>
  ${tagged.length?`<div class="leg">${steps.slice(0,num(tagged.at(-1))).map((s,i)=>`<span${co[s[0]]?'':' class="nt"'}><i class="n" style="font-style:normal${co[s[0]]?'':';background:none;color:var(--sel);box-shadow:inset 0 0 0 2px var(--sel)'}">${i+1}</i>${s[1]}</span>`).join('')}</div>`:''}
  <p class="mute" style="margin-top:6px">${L.d||M.d||''}</p>${o.under||''}<p class="warnln">${L.ask}${L.rg==='heart'?'':'<br>'+LS.HEART}</p>
  ${steps.length?`<h2>${L.sh||(e.kind==='free'||e.kind==='small'||e.kind==='body'?'先準備好':tagged.length===steps.length?`先調這${'零一兩三四五六七八'[steps.length]}個地方`:'先調好這些')}</h2>`:''}
  ${steps.map((s,i)=>{const z=pc&&co[s[0]];return`<div class="st${z?'':' np'}">${z?zoom(pc,z):''}<div><b><span class="n">${i+1}</span>${s[1]}</b><p>${s[2]}</p>${s[3]?`<p class="ok">${s[3]}</p>`:''}</div></div>${s[4]?(typeof s[4]==='function'?s[4]():s[4])+'<div style="height:14px"></div>':''}`}).join('')}
- <h2>${L.ph||`姿勢擺對，才會練到${L.main||names(yp.slice(0,1))}`}</h2><p class="mute" style="font-size:15px;margin-bottom:4px">每組開始前照順序念：${L.order}。</p>
+ <h2>${L.ph||`動作要點 · ${L.main||names(yp.slice(0,1))}`}</h2><p class="mute" style="font-size:15px;margin-bottom:4px">每組開始前照順序念：${L.order}。</p>
  ${L.ps.map(p=>`<div class="ps"><h3>${p.t}</h3>${p.v}<p>${p.s}。${p.d}</p>${p.c?`<p class="ok">檢查：${p.c}</p>`:''}<div class="bads">${p.bad.map(z=>`<div${z[0]?'':' class="nf"'}>${z[0]}<p><b>✗ ${z[1]}</b>${z[2]}</p></div>`).join('')}</div></div>`).join('')}
- <h2>${L.mv.h}</h2><div class="warnln" style="margin:0 0 12px"><b>${L.try||'先輕輕試一次，不會痛再做。'}</b><br>不要憋氣。${L.swing?'':'不要用甩的。'}${L.quiet??(e.load==='pin'||kind==='cable'?'鐵片輕輕放，不要「鏘」一聲。':kind==='plate'?'握臂輕輕放回去，不要用撞的。':'')}<p class="mute" style="color:inherit;margin-top:6px">不憋氣、先從輕的開始、會痛就停：${link('https://www.aafp.org/pubs/afp/issues/2003/0115/p371.html','美國家庭醫師學會')}。${L.swing?'':'不要甩、輕放：教學經驗。'}</p></div>
+ <h2>${L.mv.h}</h2><div class="warnln" style="margin:0 0 12px"><b>${L.try||'先輕輕試一次，不會痛再做。'}</b><br>${L.rg==='heart'?'':'圖示角度與秒數是參考。以舒適、可控的範圍為準，自然伸直時避免猛撞或超伸。'}不要憋氣。${L.swing?'':'不要用甩的。'}${L.quiet??(e.load==='pin'||kind==='cable'?'鐵片輕輕放，不要「鏘」一聲。':kind==='plate'?'握臂輕輕放回去，不要用撞的。':'')}<p class="mute" style="color:inherit;margin-top:6px">不憋氣、先從輕的開始、會痛就停：${link('https://www.aafp.org/pubs/afp/issues/2003/0115/p371.html','美國家庭醫師學會')}。${L.swing?'':'不要甩、輕放：教學經驗。'}</p></div>
  <div class="duo">${[L.mv.a,L.mv.b].map(a=>`<div class="fg">${a[0]}<b>${a[1]}</b>${a[2]}</div>`).join('')}</div>${L.fin?`<p style="margin-top:12px"><b>做完怎麼收：</b>${L.fin}</p>`:''}
- <h2>做多少</h2>${L.muchH||`<div class="do"><div><b>${set[0]}</b>組</div><div><b>${set[1]}</b>${set[3]||'下'}</div><div><b>${set[2]}</b>秒休息</div></div>`}<p class="mute" style="margin-top:8px">${L.muchT||(D==='S'||D==='I'?`這是建議的起點，次數照${link('https://pubmed.ncbi.nlm.nih.gov/19204579/','美國運動醫學會')}給新手的 8–12 下。`:'這是建議的起點（教學經驗）。')}${L.one1?'一邊做完換另一邊，兩邊下數一樣。':''}</p>
- ${L.noup?'':`<p style="margin-top:10px"><b>${L.upT||(/粗一點的帶子/.test(L.up||'')?'什麼時候變難一點：':'什麼時候加重量：')}</b>${L.upW||'3 組都做得完，姿勢沒跑掉，也不會痛，'}${up}加了以後姿勢跑掉，就退回來。<span class="mute">（怎麼加是教學經驗）</span></p>`}
- <h2>哪裡有感覺才對</h2><div class="fg yes" style="padding:12px 16px;text-align:left;font-size:17px">✓ ${L.ok}</div>
- ${fe.length?`<h2>感覺怪怪的？</h2><p class="mute" style="font-size:15px">這一段是教學經驗，不是研究。會痛就先停下來。下面有教怎麼調整的，輕輕試一次。還是痛：那一句有寫接下來改做什麼，就照著做；沒寫的，今天就不要再練這個部位。寫「今天不要再做」的，就不要再試。${L.noload||'寫「減重量」，但你已經在最輕的，或沒有重量可以減：改做簡單一點的版本，或先停，請現場人員幫忙。'}</p><div class="fix">${fe.map(z=>`<p><b>${z[0]}</b>${z[1]}</p>`).join('')}</div>`:''}
+ <h2>做多少</h2>${L.muchH||`<div class="do"><div><b>${set[0]}</b>組</div><div><b>${set[1]}</b>${set[3]||'下'}</div><div><b>${set[2]}</b>秒休息</div></div>`}<p class="mute" style="margin-top:8px">${L.muchT||(D==='S'||D==='I'?`組數和休息是範例，可以先少做幾組。次數參考${link('https://pubmed.ncbi.nlm.nih.gov/19204579/','美國運動醫學會')}給新手的 8–12 下。`:'組數與休息可依疲勞和動作控制調整。')}${L.one1?'一邊做完換另一邊，兩邊下數一樣。':''}</p>
+ ${L.noup?'':`<p style="margin-top:10px"><b>${L.upT||(/粗一點的帶子/.test(L.up||'')?'什麼時候變難一點：':'什麼時候加重量：')}</b>${L.upW||'能持續穩定完成目標，仍有餘力且無痛，再考慮小幅增加。'}${up}加了以後姿勢跑掉，就退回來。<span class="mute">（怎麼加是教學經驗）</span></p>`}
+ <h2>哪些地方可能出力</h2><div class="fg yes" style="padding:12px 16px;text-align:left;font-size:17px">${L.ok.replace(/，就對了。/g,'。')}</div>
+ ${fe.length?`<h2>感覺怪怪的？</h2><p class="mute" style="font-size:15px">出力感不是判斷動作正確的唯一依據。疼痛、麻木或失去控制立即停止，勿忍痛重試。以下僅是可能原因與無痛時的調整方向。${L.noload||'寫「減重量」，但你已經在最輕的，或沒有重量可以減：改做簡單一點的版本，或先停，請現場人員幫忙。'}</p><div class="fix">${fe.map(z=>`<p><b>${z[0]}</b>${z[1]}</p>`).join('')}</div>`:''}
  ${L.myth?.length?`<h2>${L.mythH||'這個不用做'}</h2><div class="fix">${L.myth.map(z=>`<p><b>${z[0]}</b>${z[1]}</p>`).join('')}</div>`:''}
  ${LS.stop(L.rg)}
  ${own?`<button class="btn sec" style="margin-top:20px" data-yt="${v}">▶ 看官方影片（要有網路）</button>`:vy?`<button class="btn sec" style="margin-top:20px" data-yt="${vy}">▶ 看教學影片（要有網路）</button>`:''}

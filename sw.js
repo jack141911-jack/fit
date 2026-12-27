@@ -1,6 +1,6 @@
 // 有網路就拿最新版；3 秒沒回應或離線就用手機裡的版本（健身房地下室也能查教學）
 importScripts('precache.js');
-const CACHE = 'fit-v9';
+const CACHE = 'fit-v11';
 const SHELL = ['./', 'index.html', 'style.css', 'data.js', 'foods.js', 'precache.js', 'figure.js', 'app.js', 'lessons/figs.js', 'lessons/dim.js', 'lessons/base.js', 'lessons/push.js', 'lessons/pull.js', 'lessons/arms.js', 'lessons/legs.js', 'lessons/core.js', 'lessons/cardio.js', 'lessons/fly.js', 'lessons/teach.js', 'lessons/teach.css', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png'];
 // 看過的官網照片留在這支手機裡，沒網路也看得到。名字不用 fit- 開頭，改版清舊檔時才不會一起清掉
 const PHOTOS = 'photos-1', CORS = ['assets.jhtbrand.co', 'cdn.shopify.com', 'assaultfit.com'], HOSTS = [...CORS, 'www.lifefitness.com', 'www.concept2.com'];
@@ -18,6 +18,7 @@ self.addEventListener('activate', e => e.waitUntil(
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method === 'GET' && e.request.destination === 'image' && HOSTS.includes(url.hostname)) return e.respondWith(photo(e.request, url.hostname));
+  if (url.pathname.endsWith('/videos/pec-deck-fly.mp4')) return; // 影片分段請求交給瀏覽器，避免把 206 回應寫入快取
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
