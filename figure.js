@@ -1,6 +1,7 @@
 // 自己畫的簡化人體圖：每個肌群一組形狀，座標在 100x200 內，右半邊由左半邊鏡射
 (() => {
   const F = { // 正面
+    neck: ['M46 28 L50 29 L50 31 L45 32.6 Z'],
     traps: ['M44 33 L50 31 L50 38 L36 38 Z'],
     frontdelt: ['M35 39 Q28 40 27 50 Q31 52 35 47 Z'],
     sidedelt: ['M27 42 Q23 46 24 54 L27 52 Q27 45 31 40 Z'],
@@ -13,9 +14,11 @@
     abductors: ['M35 91 L40 95 L37 106 L33 104 Z'],
     adductors: ['M44 103 L49 105 L49 126 L46 126 Z'],
     quads: ['M34 107 Q38 99 43 102 L45 128 L44 143 L37 143 Q32 124 34 107 Z'],
-    calves: ['M36 152 Q34 162 38 176 L40 176 L39 152 Z']
+    calves: ['M36 152 Q34 162 38 176 L40 176 L39 152 Z'],
+    shin: ['M40.6 150 L44 149 L43.6 177 L41.4 177 Z']
   };
   const B = { // 背面
+    neck: ['M46 26 L50 27 L50 30.6 L45 33 Z'],
     traps: ['M43 34 L50 31 L50 58 L45 48 L35 40 Z'],
     sidedelt: ['M28 41 Q23 46 24 54 L27 52 Z'],
     reardelt: ['M34 41 Q28 42 28 52 L36 48 Z'],
@@ -49,9 +52,9 @@
     quads: [['F', '14 92 72 58', { all: F.quads }]],
     hams: [['B', '14 96 72 58', { hip: ['M35 114 Q41 119 48 116 L47 129 L36 129 Z'], knee: ['M36.1 130.2 L46.9 130.2 L45 143 L37 143 Z'] }]],
     glutes: [['B', '14 80 72 44', { gup: ['M39 99 L49 97 L49 104.6 L36.3 105.6 Z'], glow: ['M36 106.4 L49 105.4 L49 114 Q39 118 35 108 Z'], side: B.abductors }]],
-    calves: [['B', '14 140 72 42', { outer: ['M36 149 L45 149 Q46.4 156 45.6 161 L35.2 161 Q34.8 154 36 149 Z'], inner: ['M35.4 162.2 L45.4 162.2 Q44.4 168 42 172 L39 172 Q36.6 168 35.4 162.2 Z'] }]],
+    calves: [['F', '14 140 72 42', { front: F.shin }], ['B', '14 140 72 42', { outer: ['M36 149 L45 149 Q46.4 156 45.6 161 L35.2 161 Q34.8 154 36 149 Z'], inner: ['M35.4 162.2 L45.4 162.2 Q44.4 168 42 172 L39 172 Q36.6 168 35.4 162.2 Z'] }]],
     core: [['F', '10 56 80 48', { upper: F.abs.slice(0, 2), lower: F.abs.slice(2), side: F.obliques }]]
-  }, OWN = { chest: ['chest', 'upperchest'], back: ['lats', 'midback', 'traps', 'lowback'], shoulder: ['frontdelt', 'sidedelt', 'reardelt', 'rotator'], core: ['abs', 'obliques'], glutes: ['glutes', 'abductors'] }, ALL = { biceps: { all: ['up', 'low'] }, core: { deep: ['upper', 'lower', 'side'] }, glutes: { thrust: ['gup', 'glow'], hinge: ['gup', 'glow'], kick: ['gup', 'glow'], squat: ['gup', 'glow'], side: ['side', 'gup'] } }, TAP = { gup: 'side' }; // 點上臀等於選「側臀和上臀」
+  }, OWN = { chest: ['chest', 'upperchest'], back: ['lats', 'midback', 'traps', 'lowback'], shoulder: ['frontdelt', 'sidedelt', 'reardelt', 'rotator'], core: ['abs', 'obliques'], glutes: ['glutes', 'abductors'], calves: ['calves', 'shin'] }, ALL = { biceps: { all: ['up', 'low'] }, core: { deep: ['upper', 'lower', 'side'] }, glutes: { thrust: ['gup', 'glow'], hinge: ['gup', 'glow'], kick: ['gup', 'glow'], squat: ['gup', 'glow'], side: ['side', 'gup'] } }, TAP = { gup: 'side' }; // 點上臀等於選「側臀和上臀」
   window.areaFigure = (part, id) => (ZOOM[part] || []).map(([v, box, map]) => {
     const on = !id || map.all ? Object.keys(map) : ALL[part]?.[id] || [id], g = `<path class="body" d="${BODY}"/>` + Object.entries(v === 'F' ? F : B).filter(([m]) => !(OWN[part] || [part]).includes(m)).map(([, ps]) => ps.map(d => `<path class="ctx" d="${d}"/>`).join('')).join('') + Object.entries(map).map(([k, ps]) => { const to = TAP[k] || k, tap = AREAS[part].list.some(x => x.id === to) ? ` data-area="${to}"` : ''; return ps.map(d => `<path class="${on.includes(k) ? 'hi' : 'no'}"${tap} d="${d}"/>`).join(''); }).join('');
     return `<svg class="figure zoom" viewBox="${box}" aria-hidden="true">${g}<g transform="translate(100 0) scale(-1 1)">${g}</g></svg>`;

@@ -10,10 +10,9 @@ const dayLabel = s => s === dayStr() ? '今天' : s === addDays(dayStr(), -1) ? 
 /* ── 資料 ── */
 const NUT = [['kcal', '熱量', '大卡'], ['protein', '蛋白質', '克'], ['carbs', '碳水', '克'], ['sugar', '糖', '克']];
 const FIELDS = ['kcal', 'protein', 'carbs', 'sugar', 'fat'];
-const PARTS = [['chest', '胸', ['chest', 'upperchest']], ['back', '背', ['lats', 'midback', 'lowback', 'traps']], ['shoulder', '肩', ['frontdelt', 'sidedelt', 'reardelt', 'rotator']], ['biceps', '二頭', ['biceps']], ['triceps', '三頭', ['triceps']], ['forearm', '前臂', ['forearm']], ['quads', '大腿前側', ['quads']], ['hams', '大腿後側', ['hams']], ['inner', '大腿內側', ['adductors']], ['glutes', '臀', ['glutes', 'abductors']], ['calves', '小腿', ['calves']], ['core', '核心', ['abs', 'obliques']], ['cardio', '有氧', ['heart']], ['recovery', '放鬆', ['recovery']]];
-const M = { chest: '胸部', upperchest: '上胸', lats: '背闊肌', midback: '中背', lowback: '下背', traps: '斜方肌', frontdelt: '前肩', sidedelt: '側肩', reardelt: '後肩', rotator: '旋轉肌群', biceps: '二頭', triceps: '三頭', forearm: '前臂', quads: '大腿前側', hams: '大腿後側', glutes: '臀部', adductors: '大腿內側', abductors: '側臀（臀中肌）', calves: '小腿', abs: '腹肌', obliques: '側腹', heart: '心肺', recovery: '放鬆' };
+const PARTS = [['chest', '胸', ['chest', 'upperchest']], ['back', '背', ['lats', 'midback', 'lowback', 'traps']], ['shoulder', '肩', ['frontdelt', 'sidedelt', 'reardelt', 'rotator']], ['biceps', '二頭', ['biceps']], ['triceps', '三頭', ['triceps']], ['forearm', '前臂', ['forearm']], ['quads', '大腿前側', ['quads']], ['hams', '大腿後側', ['hams']], ['inner', '大腿內側', ['adductors']], ['glutes', '臀', ['glutes', 'abductors']], ['calves', '小腿', ['calves', 'shin']], ['core', '核心', ['abs', 'obliques']], ['neck', '脖子', ['neck']], ['cardio', '有氧', ['heart']], ['recovery', '放鬆', ['recovery']]];
+const M = { chest: '胸部', upperchest: '上胸', lats: '背闊肌', midback: '中背', lowback: '下背', traps: '斜方肌', frontdelt: '前肩', sidedelt: '側肩', reardelt: '後肩', rotator: '旋轉肌群', biceps: '二頭', triceps: '三頭', forearm: '前臂', quads: '大腿前側', hams: '大腿後側', glutes: '臀部', adductors: '大腿內側', abductors: '側臀（臀中肌）', calves: '小腿', shin: '小腿前側', neck: '脖子', abs: '腹肌', obliques: '側腹', heart: '心肺', recovery: '放鬆' };
 const KINDS = { machine: '固定式器械', cable: '滑輪', plate: '掛片式器械', free: '自由重量', body: '徒手／支架', small: '小器材', cardio: '有氧' };
-const SETS = { S: '3 組，每組 8-12 下，休息 90 秒', H: '3-4 組，每組 5-8 下，休息 2-3 分鐘', I: '3 組，每組 12-15 下，休息 60 秒', C: '3 組，每組 10-15 下，休息 45 秒', H2: '3 組，每組 20-40 秒', P: '4-6 組短時間，做到姿勢快跑掉就停', T1: '6-8 組，每組 20-30 秒', T2: '每邊 2-3 下，做 3 組', K: '20-30 分鐘，能說話但有點喘的強度', M: '每個部位 1-2 分鐘' };
 const LV = ['', '新手可做', '有點難度', '進階，先找教練'];
 const partOf = m => PARTS.find(p => p[2].includes(m));
 
@@ -35,10 +34,11 @@ const db = {
   range: (a, b) => db.run('meals', 'readonly', o => o.index('date').getAll(IDBKeyRange.bound(a, b))),
 };
 const cfg = { goal: { kcal: 2000, protein: 100, carbs: 250, sugar: 50 }, body: {}, ...JSON.parse(localStorage.getItem('fit_cfg') || '{}') };
-if (!cfg.lfLast) { if (cfg.brand === 'Life Fitness') delete cfg.brand; cfg.lfLast = 1; } // 以前點過 Life Fitness 的話清一次，照新順序排；之後自己選的照舊記住
+if (cfg.brand === 'Life Fitness') delete cfg.brand; // 2026-12-26 使用者要求撤掉這個牌子，以前選過的一起清掉
 const saveCfg = () => localStorage.setItem('fit_cfg', JSON.stringify(cfg));
 const mine = new Set(), myPic = {}; // 我的健身房、我拍的器材照
 const eqOf = id => EQ[id];
+for (const [i, e] of Object.entries(EQ)) for (const x of e.ex) if (!EX[x].eq.includes(i)) EX[x].eq.push(i); // 教學補上的動作（LS.ADD），動作那邊也要認得這台
 // 來源沒提供的營養素存成 null。加總時當 0 加，但記在 u 裡，畫面要寫「至少」或「未提供」
 const none = v => v === null || v === undefined || v === '';
 const sum = items => { const o = { u: {} }; for (const f of FIELDS) { o[f] = 0; for (const i of items || []) { if (none(i[f])) o.u[f] = 1; else o[f] += +i[f] || 0; } } return o; };
@@ -92,8 +92,11 @@ const mealRow = m => {
 const moves = (a, b = a) => db.run('notes', 'readonly', o => o.getAll(IDBKeyRange.bound(`move:${a}:`, `move:${b}:\uffff`)));
 // 健身菜單：那天做了哪些器材或動作。id 是 plan:日期:eq（或 ex）:器材（或動作）id，同一天同一項只會有一筆。不影響可以吃的量
 const plans = async (a, b = a) => (await db.run('notes', 'readonly', o => o.getAll(IDBKeyRange.bound(`plan:${a}:`, `plan:${b}:\uffff`)))).filter(p => planOf(p)).sort((x, y) => x.at - y.at);
-const planOf = p => (p.kind === 'eq' ? EQ : EX)[p.ref], planDoes = p => p.kind === 'eq' ? eqDoes(EQ[p.ref]) : areaNames(p.ref) || EX[p.ref].p.map(m => M[m]).join('、');
-const planSays = p => [/^[\d.]+$/.test(p.w || '') ? `${EX[p.kind === 'eq' ? EQ[p.ref].ex[0] : p.ref].type === 'K' ? '阻力或速度' : '重量'} ${p.w}` : p.w, [p.sets && `${p.sets} 組`, p.reps && `${p.sets ? '' : '每組 '}${p.reps} ${p.unit || '下'}`].filter(Boolean).join(' '), p.m && `${p.m} 分鐘`, p.s && `座椅 ${p.s}`, p.t].filter(Boolean).join('・');
+// 一台能做好幾種動作的，菜單要分得出是哪一種：ref 是「器材/動作」；只有一種的就是器材 id。kind 是 ex 的是以前記的
+const refOf = (id, x) => EQ[id].ex.length > 1 ? `${id}/${x}` : id, planEx = p => { if (p.kind === 'ex') return p.ref; const [i, x] = p.ref.split('/'); return x || EQ[i].ex[0]; };
+const planOf = p => { if (p.kind === 'ex') return EX[p.ref]; const [i, x] = p.ref.split('/'), e = EQ[i]; return !x || !e ? e : EX[x] && { zh: /^(free|body|small|cable)$/.test(e.kind) || EX[x].zh.includes(e.zh) ? EX[x].zh : `${e.zh.replace(/（.*?）/g, '')}・${LS.SN?.[x] || EX[x].zh}` }; };
+const planDoes = p => p.kind === 'eq' && !p.ref.includes('/') ? eqDoes(EQ[p.ref]) : areaNames(planEx(p)) || EX[planEx(p)].p.map(m => M[m]).join('、');
+const planSays = p => [/^[\d.]+$/.test(p.w || '') ? `${EX[planEx(p)].type === 'K' ? '阻力或速度' : '重量'} ${p.w}` : p.w, [p.sets && `${p.sets} 組`, p.reps && `${p.sets ? '' : '每組 '}${p.reps} ${p.unit || '下'}`].filter(Boolean).join(' '), p.m && `${p.m} 分鐘`, p.s && `座椅 ${p.s}`, p.t].filter(Boolean).join('・');
 const noteData = () => { const f = $('[data-note]'); return f ? Object.fromEntries([...new FormData(f)].map(([k, v]) => [k, v.trim()])) : {}; };
 const planRow = p => `<div class="plan"><a href="#/${p.kind}/${p.ref}"><b>${esc(planOf(p).zh)}</b><span class="mute">練${planDoes(p)}</span>${planSays(p) ? `<span class="says">${esc(planSays(p))}</span>` : ''}</a><button class="icon" data-unplan="${esc(p.id)}" aria-label="把${esc(planOf(p).zh)}從菜單移除">✕</button></div>`;
 const planBtn = on => `<button class="btn${on ? ' done' : ''}" aria-pressed="${on}" data-plan>${on ? '✓ 已在今天菜單' : '＋ 加入今天菜單'}</button>`;
@@ -514,16 +517,32 @@ const full = e => `${esc(e.zh)}<span class="en">${esc(e.en)}</span>`;
 // 品牌真機：畫面直接用各品牌官方頻道的影片截圖。選過的品牌會記住，下次每台都先看那個牌子
 const at = {}, nowBrand = id => { const l = EQ[id].brands, i = at[id] ?? l.findIndex(r => r.b === cfg.brand); return l[i < 0 ? 0 : i]; };
 const shotOf = (r, x) => r.own?.[x] || r.t, ytPic = (r, q) => `https://i.ytimg.com/vi/${r.v}/${q}.jpg`;
-const LOCAL = new Set(['high-row-machine', 'cable-machine', 'smith-machine']); // 這幾台的真實照片比品牌截圖好認，其他都先放常見品牌的真機
-const isPhoto = f => /^(photo|eq)-/.test(f || ''); // 其他是示意圖
+const LOCAL = new Set(['cable-machine', 'smith-machine']); // 這幾台的真實照片比品牌截圖好認，其他都先放常見品牌的真機
 const thumb = (src, spare) => src ? `<img class="pic${/^https|\/photo-/.test(src) ? ' cut' : ''}" src="${esc(src)}" alt="" loading="lazy"${spare ? ` data-spare="${esc(spare)}"` : ''}>` : '<span class="pic"></span>';
+// 品牌官網的產品照：直接連官網，裁掉留白，要認的地方畫紅圈
+const picOf = id => EQ[id].pic || EQ[id].brands && nowBrand(id).pic; // 沒有的話就是只有影片截圖或手機裡的圖
+const sitePic = (id, cls, w, p = picOf(id)) => {
+  const { src, crop: [a, b, c, d], m = [] } = p;
+  return `<svg class="${cls} site" data-site="${esc(id)}" viewBox="${a} ${b} ${c - a} ${d - b}" role="img" aria-label="${esc(EQ[id].zh)}"><image href="${esc(src.replace('{w}', src.includes('lifefitness') ? 600 : src.includes('concept2') ? 640 : w))}" width="100" height="100"/>${m.map(([l, t, r, e]) => `<ellipse cx="${(l + r) / 2}" cy="${(t + e) / 2}" rx="${(r - l) / 2}" ry="${(e - t) / 2}"/>`).join('')}</svg>`;
+};
 const eqThumb = (id, x, spare = EQ[id].img) => {
-  const local = spare ? 'images/' + spare : '', r = EQ[id].brands && nowBrand(id);
+  if (!x && picOf(id) && !myPic[id]) return sitePic(id, 'pic', 400);
+  const local = spare ? 'images/' + spare : '', r = EQ[id].brands && nowBrand(id); if (x && r?.pic && shotOf(r, x) === 'pic') return sitePic(id, 'pic', 400, r.pic);
   return !x && myPic[id] ? thumb(myPic[id]) : !x && LOCAL.has(id) ? thumb(local) : r ? thumb(ytPic(r, shotOf(r, x).replace(/^(maxres|sd|hq)/, 'mq')), local) : thumb(local);
 };
 const exThumb = (id, e) => e.film ? eqThumb(e.film, id, e.d?.[0] || null) : thumb(e.d ? 'images/' + e.d[0] : '');
+let toPics = false; document.addEventListener('click', e => { if (e.target.closest?.('[data-pics]')) toPics = true; }, true); // 「都不是？看圖找器材」直接跳到照片，不停在人體圖
 document.addEventListener('error', e => { // 沒網路時抓不到真機畫面，換成手機裡的圖；沒有就留白
-  const i = e.target; if (i.matches?.('.looks img')) return i.remove(); if (!i.matches?.('img.cut')) return;
+  const i = e.target, s = i.closest?.('svg.site'), big = i.closest?.('.teach svg');
+  if ((s || big) && 'caches' in window && navigator.onLine && !i.dataset.again) { // 留到壞掉的檔案就丟掉，重抓一次
+    i.dataset.again = 1; const u = i.getAttribute('href'); return caches.open('photos-1').then(c => c.delete(u)).catch(() => {}).then(() => { i.removeAttribute('href'); i.setAttribute('href', u); });
+  }
+  if (big) { // 教學頁的照片：放大圖拿掉，剩文字；大圖換成一句話
+    const p = big.closest('.pic'), st = big.closest('.st'); if (p) return p.outerHTML = '<p class="card mute" style="margin:12px 0">現在抓不到官網照片，先照下面的文字和圖做。有網路時打開一次，照片就會留在手機裡。</p>';
+    big.remove(); return st?.classList.add('np');
+  }
+  if (s) { const f = EQ[s.dataset.site].img; return s.outerHTML = thumb(f ? 'images/' + f : ''); } // 官網照片連不到：有手機裡的圖就換上
+  if (!i.matches?.('img.cut')) return;
   if (i.dataset.spare) { i.src = i.dataset.spare; i.classList.remove('cut'); } else i.replaceWith(Object.assign(document.createElement('span'), { className: 'pic' }));
 }, true);
 // 動作 → 練哪一段（上胸、後肩…）。用做法分的部位（大腿前側）不算
@@ -537,7 +556,7 @@ function eqDoes(e) { // 這台練哪裡：寫到哪一段；整個部位都練�
   });
   return out.length > 4 ? parts(eqMuscles(e)) : out.join('、');
 }
-const eqRow = (id, e, doing) => `<a href="#/eq/${id}">${eqThumb(id)}<span><b>${full(e)}</b><span class="mute">${doing || `練${eqDoes(e)}`}${mine.has(id) ? '・★ 我的健身房' : ''}</span></span></a>`;
+const eqRow = (id, e, doing) => `<a href="#/eq/${id}">${eqThumb(id)}<span><b>${full(e)}</b><span class="mute">${doing || `練${eqDoes(e)}`}${e.brands?.[0].pic ? '・' + e.brands.map(b => b.b).join('、') : ''}${mine.has(id) ? '・★ 我的健身房' : ''}</span></span></a>`;
 const exRow = (id, note) => { const e = EX[id]; return `<a href="#/ex/${id}">${exThumb(id, e)}<span><b>${full(e)}</b><span class="mute">${note || esc(e.eq.map(i => EQ[i].zh).slice(0, 3).join('、'))}</span></span><span class="go">›</span></a>`; };
 // 搜尋：叫法不用一字不差。先比名稱（越像排越前面），再列練那個部位的器材；都沒有就給最接近的
 const SAY = [[/坐式|座式|座姿/g, '坐姿'], [/躺式|躺姿/g, '臥式'], [/坐著/g, '坐姿'], [/台|的/g, ''], [/机/g, '機'], [/健身車車/g, '健身車']];
@@ -564,24 +583,32 @@ const bits = (q, names) => { const cs = [...new Set(core(clean(q)))]; return Mat
 // 部位的說法 → 哪些動作算練到
 const ZONES = [['胸|胸部|胸肌|胸大肌|chest', '胸', x => partOf(EX[x].p[0])?.[0] === 'chest'], ['背|背部|背肌|後背|back', '背', x => EX[x].p.some(m => /lats|midback|lowback|traps/.test(m))], ['背闊肌|背闊|lats', '背闊肌', x => EX[x].p.includes('lats')], ['下背|腰|腰部|後腰|lowerback', '下背', x => EX[x].p.includes('lowback')], ['斜方肌|斜方|traps', '斜方肌', x => EX[x].p.includes('traps')],
   ['肩|肩膀|肩部|三角肌|shoulder|shoulders', '肩膀', x => EX[x].p.some(m => /delt|rotator/.test(m))], ['手臂|手|arm|arms', '手臂', x => EX[x].p.some(m => /biceps|triceps|forearm/.test(m))], ['二頭|二頭肌|biceps|bicep', '二頭', x => EX[x].p.includes('biceps')], ['三頭|三頭肌|掰掰袖|蝴蝶袖|triceps|tricep', '三頭', x => EX[x].p.includes('triceps')], ['前臂|手腕|forearm', '前臂', x => EX[x].p.includes('forearm')],
-  ['腿|腿部|下半身|大腿|leg|legs', '腿', x => EX[x].p.some(m => /quads|hams|adductors|abductors/.test(m))], ['大腿前側|股四頭|股四頭肌|quads|quad', '大腿前側', x => EX[x].p.includes('quads')], ['大腿後側|腿後|腿後側|腿後肌|hamstring|hams', '大腿後側', x => EX[x].p.includes('hams')], ['大腿內側|內收肌|innerthigh', '大腿內側', x => EX[x].p.includes('adductors')], ['大腿外側|外展肌|outerthigh', '大腿外側', x => EX[x].p.includes('abductors')], ['臀|臀部|屁股|臀大肌|翹臀|glute|glutes|butt', '臀', x => EX[x].p.some(m => /glutes|abductors/.test(m))], ['小腿|小腿肌|calf|calves', '小腿', x => EX[x].p.includes('calves')],
+  ['腿|腿部|下半身|大腿|leg|legs', '腿', x => EX[x].p.some(m => /quads|hams|adductors|abductors/.test(m))], ['大腿前側|股四頭|股四頭肌|quads|quad', '大腿前側', x => EX[x].p.includes('quads')], ['大腿後側|腿後|腿後側|腿後肌|hamstring|hams', '大腿後側', x => EX[x].p.includes('hams')], ['大腿內側|內收肌|innerthigh', '大腿內側', x => EX[x].p.includes('adductors')], ['大腿外側|外展肌|outerthigh', '大腿外側', x => EX[x].p.includes('abductors')], ['臀|臀部|屁股|臀大肌|翹臀|glute|glutes|butt', '臀', x => EX[x].p.some(m => /glutes|abductors/.test(m))], ['小腿|小腿肌|calf|calves', '小腿', x => EX[x].p.includes('calves')], ['小腿前側|脛前肌|脛骨前肌|shin|tibialis', '小腿前側', x => EX[x].p.includes('shin')], ['脖子|頸部|頸|neck', '脖子', x => EX[x].p.includes('neck')],
   ['腹|腹部|腹肌|肚子|小腹|核心|六塊肌|abs|core|abdominal', '腹部', x => EX[x].p.some(m => /abs|obliques/.test(m))], ['側腹|腹斜肌|腰側|人魚線|obliques', '側腹', x => EX[x].p.includes('obliques')], ['有氧|心肺|燃脂|cardio', '心肺', x => EX[x].p.includes('heart')]].map(([w, zh, f]) => [w.split('|'), zh, f]);
 for (const a of Object.values(AREAS)) if (!a.move) for (const i of a.list) if (!ZONES.some(z => z[0].includes(i.full))) ZONES.push([[...new Set([i.full, i.full + '肌'])], i.full, x => i.ex.includes(x)]);
 const zoneOf = q => { const k = norm(q).replace(/^(練|鍛鍊)/, ''), c = k.replace(/(訓練機|機器|器材|器械|訓練|運動|機|的)+$/, ''); return ZONES.find(z => z[0].includes(k) || z[0].includes(c)); };
 const FIXED = i => /^(machine|plate|cable)$/.test(EQ[i].kind || 'machine'), share = (i, f) => EQ[i].ex.filter(f).length / EQ[i].ex.length; // 專練那裡的固定器械排前面
+const BRAND = [[/hammer\s*strength|\bhammer\b|\bhs\b|悍馬/i, 'Hammer Strength'], [/\bmatrix\b/i, 'Matrix'], [/\bhoist\b/i, 'HOIST']]; // 「HOIST leg press」：先認出牌子，再找那個牌子的機器
+const COMBO = new Set(['chest-back-plate', 'squat-high-pull-plate', 'squat-lunge-plate', 'hack-deadlift-shrug', 'glute-ham-plate', 'ab-oblique-plate']), later = i => EQ[i].kind === 'plate'; // 機器上印的英文名一字不差的排最前面； 一台做好幾種動作的，排在專做那個動作的後面；同樣像的時候，插銷的排在掛片的前面
 function find(q) {
-  const E = Object.entries(EQ).map(([i, e]) => [i, best(q, e.zh, [e.en, ...(e.alias || []), ...(e.find || [])])]), X = Object.keys(EX).map(i => [i, best(q, EX[i].zh, [EX[i].en])]);
+  const [re, b] = BRAND.find(x => x[0].test(q)) || [];
+  if (b) {
+    const has = i => EQ[i].brands?.some(r => r.b === b), k = q.replace(re, ' ').replace(/^[\s・的]+|[\s・的]+$/g, ''); if (!k) return { eqs: Object.keys(EQ).filter(has), exs: [], part: [], almost: [], b };
+    const r = find(k), on = r.eqs.filter(has), pt = r.part.filter(has); return on.length || pt.length ? { ...r, eqs: on, part: pt, exs: r.exs.filter(x => EX[x].eq.some(has)), b } : { ...r, none: b };
+  }
+  const E = Object.entries(EQ).map(([i, e]) => [i, best(q, e.zh, [e.en, ...(e.alias || []), ...(e.find || [])])]).map(([i, n]) => [i, COMBO.has(i) && !latin(q) && norm(q) !== norm(EQ[i].zh) ? Math.max(0, n - 30) : n]).map(([i, n]) => [i, n && EQ[i].brands?.some(r => r.en && norm(r.en) === norm(q)) ? n + 9 : n]), X = Object.keys(EX).map(i => [i, best(q, EX[i].zh, [EX[i].en])]);
   const zone = zoneOf(q), cut = l => { const t = Math.max(0, ...l.map(x => x[1])); return l.filter(x => x[1] > 0 && (t < 95 || x[1] >= 70)).sort((a, b) => b[1] - a[1]); };
-  let eqs = cut(E).map(x => x[0]), exs = cut(X).map(x => x[0]), part = [], almost = [];
-  if (zone) { eqs = eqs.filter(i => EQ[i].ex.some(zone[2])); part = Object.keys(EQ).filter(i => !eqs.includes(i) && EQ[i].ex.some(zone[2])).sort((a, b) => FIXED(b) - FIXED(a) || share(b, zone[2]) - share(a, zone[2]) || BYFIX(a, b)); }
+  let eqs = cut(E).sort((a, b) => b[1] - a[1] || later(a[0]) - later(b[0])).map(x => x[0]), exs = cut(X).map(x => x[0]), part = [], almost = [];
+  if (zone) { eqs = eqs.filter(i => EQ[i].ex.some(zone[2])); part = Object.keys(EQ).filter(i => !eqs.includes(i) && EQ[i].ex.some(zone[2])).sort((a, b) => FIXED(b) - FIXED(a) || share(b, zone[2]) - share(a, zone[2]) || later(a) - later(b) || BYFIX(a, b)); }
   if (!eqs.length && !exs.length && !part.length && !latin(q)) almost = Object.entries(EQ).map(([i, e]) => [i, bits(q, [e.zh, ...(e.alias || []), ...(e.find || [])])]).filter(x => x[1] >= .5).sort((a, b) => b[1] - a[1]).slice(0, 6).map(x => x[0]);
   return { eqs, exs, part, almost, zone };
 }
 let qAll = false;
 function results() {
   if (!norm(q)) return '';
-  const { eqs, exs, part, almost, zone } = find(q), rows = l => `<div class="list">${l.map(i => eqRow(i, EQ[i])).join('')}</div>`, xs = qAll ? exs : exs.slice(0, 5);
-  return `${eqs.length ? `<h2>器材（${eqs.length}）</h2>${rows(eqs)}` : ''}${part.length ? `<h2>${eqs.length ? '其他' : ''}練${zone[1]}的器材（${part.length}）</h2>${rows(part)}` : ''}${almost.length ? `<p class="mute" style="margin-top:14px">沒有叫「${esc(q)}」的器材，最接近的是這些：</p>${rows(almost)}` : ''}
+  const { eqs, exs, part, almost, zone, b, none } = find(q); for (const i of [...eqs, ...part]) { const l = EQ[i].brands || [], k = b ? l.findIndex(r => r.b === b) : l.findIndex(r => r.en && norm(r.en) === norm(q)); if (k >= 0 && (b || l.filter(r => r.en && norm(r.en) === norm(q)).length === 1)) at[i] = k; } // 照片直接換成要找的那個牌子
+  const rows = l => `<div class="list">${l.map(i => eqRow(i, EQ[i])).join('')}</div>`, xs = qAll ? exs : exs.slice(0, 5);
+  return `${none ? `<p class="mute" style="margin-top:14px">清單裡沒有 ${none} 的這一台，先列其他牌子的：</p>` : ''}${eqs.length ? `<h2>器材（${eqs.length}）</h2>${rows(eqs)}` : ''}${part.length ? `<h2>${eqs.length ? '其他' : ''}練${zone[1]}的器材（${part.length}）</h2>${rows(part)}` : ''}${almost.length ? `<p class="mute" style="margin-top:14px">沒有叫「${esc(q)}」的器材，最接近的是這些：</p>${rows(almost)}` : ''}
   ${exs.length ? `<h2>動作（${exs.length}）</h2><div class="list">${xs.map(i => exRow(i)).join('')}</div>${xs.length < exs.length ? `<button class="btn sec wide" data-allex style="margin-top:12px">看全部 ${exs.length} 個動作</button>` : ''}` : ''}
   ${eqs.length + part.length + almost.length + exs.length ? '' : `<p class="card mute" style="margin-top:14px">找不到「${esc(q)}」。也可以打機器上印的英文，例如 Leg Press。</p>`}
   <a class="btn sec wide" href="#/m/all" data-pics style="margin-top:20px">都不是？看圖找器材</a>`;
@@ -594,15 +621,15 @@ const BYFIX = (a, b) => /^(machine|plate|cable)$/.test(EQ[b].kind || 'machine') 
 async function vGym(id, sub) {
   const pl = await plans(dayStr());
   const my = [...mine].filter(eqOf); q = asked().trim();
-  if (!id) [id, sub] = gAt.split('/'); if (id === 'my' && !my.length || !/^(all|my)$/.test(id) && !PARTS.some(p => p[0] === id)) id = 'chest'; gAt = sub ? `${id}/${sub}` : id;
-  const tabs = [['all', '全部器材'], ...(my.length ? [['my', '★ 我的健身房']] : []), ...PARTS];
+  if (!id) [id, sub] = gAt.split('/'); if (!/^(all|my)$/.test(id) && !PARTS.some(p => p[0] === id)) id = 'chest'; gAt = sub ? `${id}/${sub}` : id;
+  const tabs = [['all', '全部器材'], ...PARTS];
   const body = id === 'all' ? `<div class="pick zone solo bleed">${figure()}<p class="mute" style="text-align:center;margin-top:8px">直接點身體，看那裡怎麼練</p></div>
-  <h2>看圖找器材</h2><p>機器上印的是哪個牌子？選了照片會跟著換。</p><div class="chips" style="margin:8px 0 14px">${['Hammer Strength', 'Matrix', 'Life Fitness'].map(b => `<button class="chip" data-gymbrand="${b}" aria-pressed="${cfg.brand === b}">${b}</button>`).join('')}</div><div class="chips scroll">${[['', '全部'], ...Object.entries(KINDS)].map(([k, z]) => `<button class="chip" data-kind="${k}" aria-pressed="${k === gKind}">${z}</button>`).join('')}</div><div id="kinds">${kindList()}</div>`
-    : id === 'my' ? `<h2>我的健身房（${my.length}）</h2><div class="list">${my.map(i => eqRow(i, eqOf(i))).join('')}</div>` : partBody(id, sub);
-  return `${finder('<h1 style="margin:4px 0 12px">想練哪裡</h1>', 'q', '搜尋器材、動作或部位', '搜尋器材、動作或部位', q)}
+  <h2 id="pics">看圖找器材</h2><p>機器上印的是哪個牌子？選了照片會跟著換。</p><div class="chips" style="margin:8px 0 14px">${['Hammer Strength', 'Matrix', 'HOIST'].map(b => `<button class="chip" data-gymbrand="${b}" aria-pressed="${cfg.brand === b}">${b}</button>`).join('')}</div><div class="chips scroll">${[['', '全部'], ...Object.entries(KINDS)].map(([k, z]) => `<button class="chip" data-kind="${k}" aria-pressed="${k === gKind}">${z}</button>`).join('')}</div><div id="kinds">${kindList()}</div>`
+    : id === 'my' ? `<h2>我的健身房（${my.length}）</h2>${my.length ? `<div class="list">${my.map(i => eqRow(i, eqOf(i))).join('')}</div>` : '<p class="card mute">還沒有選。把你健身房有的器材加進來，下次直接從這裡找。打開器材頁，點「☆ 我的健身房」就會出現在這裡。</p>'}` : partBody(id, sub);
+  return `${finder(`<div class="row" style="margin:4px 0 12px"><h1 class="grow">想練哪裡</h1><a class="chip" href="#/m/my" ${id === 'my' ? 'aria-current="true"' : ''} data-replace>★ 我的健身房${my.length ? ` ${my.length}` : ''}</a></div>`, 'q', '搜尋器材、動作或部位', '搜尋器材、動作或部位', q)}
   <div id="res">${results()}</div>
   <div id="browse" ${q ? 'hidden' : ''}>${pl.length ? `<details class="today" id="plan"><summary><span><b>今天的菜單（${pl.length}）</b><span class="mute">${esc(pl.map(p => planOf(p).zh).join('、'))}</span></span></summary>${pl.map(planRow).join('')}</details>` : ''}<div class="chips scroll" id="parts" style="margin-top:12px">${tabs.map(x => `<a class="chip" href="#/m/${x[0]}" ${x[0] === id ? 'aria-current="true"' : ''} data-replace>${x[1]}</a>`).join('')}</div>${body}
-  ${id === 'all' ? '' : '<a class="btn sec wide" href="#/m/all" data-replace style="margin-top:20px">不知道名字？看圖找器材</a>'}</div>`;
+  </div>`;
 }
 const page0 = () => { const [, p, id] = location.hash.split('/'); return p === 'pick' ? id ? '#/pick' : '#/today' : p === 'credits' ? '#/set' : '#/gym'; }; // 沒有上一頁時該回哪裡
 const back = t => `<div class="top back"><button class="icon" data-back aria-label="返回">‹</button><h1>${t}</h1></div>`;
@@ -616,15 +643,11 @@ function partBody(id, sub) {
   <h2>動作，由易到難（${main.length}）</h2><div class="list">${main.map(i => exRow(i, `${!a && areaNames(i) ? areaNames(i) + '・' : ''}${LV[EX[i].lv]}・${esc(EX[i].eq.map(x => EQ[x].zh).slice(0, 2).join('、'))}`)).join('')}</div>
   ${sec.length ? `<h2>也會順便練到（${sec.length}）</h2><div class="list">${sec.map(i => exRow(i, '主要練：' + (areaNames(i) || EX[i].p.map(m => M[m]).join('、')))).join('')}</div>` : ''}`;
 }
-// 練到哪裡：放在器材頁和動作頁最上面。心肺、放鬆沒有肌肉圖
-const hitCard = (hi, lo, main) => { const on = [...hi, ...lo].some(m => m !== 'heart' && m !== 'recovery'); return `<section class="hit bleed${on ? '' : ' solo'}">${on ? figure(hi, lo) : ''}<div><p><b><i style="background:var(--hi)"></i>主要</b>${main}</p>${lo.length ? `<p><b><i style="background:var(--lo)"></i>也會練到</b>${lo.map(m => M[m]).join('、')}</p>` : ''}</div></section>`; };
-const steps = a => `<ol class="steps">${a.map(s => `<li><span>${esc(s)}</span></li>`).join('')}</ol>`;
-const bad = a => `<ul class="plain">${a.map(s => `<li>${esc(s)}</li>`).join('')}</ul>`;
 const yt = t => `https://www.youtube.com/results?search_query=${encodeURIComponent(t)}`;
 // 本次紀錄：跟今天菜單一起存。欄位先帶入上次的，有變再改；已經在菜單裡的話，改了就直接存
-async function noteCard(kind, ref, old) { // old：以前記在動作頁的那一份
-  const key = `${kind}:${ref}`, n = await db.get('notes', key) || old && await db.get('notes', old) || {}, on = await db.get('notes', `plan:${dayStr()}:${key}`), type = EX[kind === 'eq' ? EQ[ref].how?.[0] || EQ[ref].ex[0] : ref].type;
-  const v = on || n, prev = (await db.run('notes', 'readonly', o => o.getAll(IDBKeyRange.bound('plan:', `plan:${dayStr()}:`)))).filter(p => p.kind === kind && p.ref === ref && planSays(p)).pop(), f = (k, zh, ph, num) => `<label class="f">${zh}<input name="${k}" value="${esc(v[k])}" placeholder="${ph}"${num ? ' inputmode="numeric"' : ''} autocomplete="off"></label>`;
+async function noteCard(kind, ref, olds = []) { // olds：同一個動作以前記在別的名字下的
+  const key = `${kind}:${ref}`, on = await db.get('notes', `plan:${dayStr()}:${key}`), type = EX[planEx({ kind, ref })].type; let n; for (const k of [key, ...olds]) n ??= await db.get('notes', k); n ??= {};
+  const v = on || n, prev = (await db.run('notes', 'readonly', o => o.getAll(IDBKeyRange.bound('plan:', `plan:${dayStr()}:`)))).filter(p => [key, ...olds].includes(`${p.kind}:${p.ref}`) && planOf(p) && planSays(p)).pop(), f = (k, zh, ph, num) => `<label class="f">${zh}<input name="${k}" value="${esc(v[k])}" placeholder="${ph}"${num ? ' inputmode="numeric"' : ''} autocomplete="off"></label>`;
   const time = /^[KM]$/.test(type), unit = /^(H2|T1)$/.test(type) ? '秒' : '下';
   return `<h2 id="note">本次紀錄</h2><form class="card" data-note="${esc(key)}">${prev ? `<p style="margin-bottom:10px"><b>上次 ${md(prev.date)}</b>　${esc(planSays(prev))}</p>` : ''}
   <div class="two">${type === 'K' ? f('w', '本次阻力或速度', '例如 5') : f('w', '本次重量', '例如 20 公斤')}${time ? f('m', '幾分鐘', '例如 20', 1) : `<fieldset class="sr"><legend>幾組幾${unit}</legend><input name="sets" value="${esc(v.sets)}" placeholder="3" inputmode="numeric" autocomplete="off" aria-label="幾組"><span>組</span><input name="reps" value="${esc(v.reps)}" placeholder="${unit === '秒' ? 30 : 10}" inputmode="numeric" autocomplete="off" aria-label="每組幾${unit}"><span>${unit}</span><input type="hidden" name="unit" value="${unit}"></fieldset>`}${f('s', '座椅／插銷位置', '例如 第 4 格')}${f('t', '備註', '可以不填')}</div>
@@ -632,68 +655,62 @@ async function noteCard(kind, ref, old) { // old：以前記在動作頁的那�
 }
 const noteSay = on => on ? '已在今天菜單，改了會自動存。' : '按「加入今天菜單」就會一起記住。';
 // 長得像、容易走錯的器材
-const ALIKE = [['chest-press', 'shoulder-press-machine', 'incline-press-machine', 'decline-press-machine'], ['adductor', 'abductor'], ['leg-extension-machine', 'seated-leg-curl-machine', 'lying-leg-curl-machine'], ['row-machine', 'chest-press', 'high-row-machine', 'seated-row-cable'], ['lat-pulldown-machine', 'high-row-machine', 'pullover-machine'], ['pec-deck', 'lateral-raise-machine'], ['ab-machine', 'low-back-extension-machine', 'torso-rotation'], ['leg-press-machine', 'hack-squat-machine', 'pendulum-machine'], ['smith-machine', 'power-rack'], ['upright-bike-machine', 'spin-bike-machine', 'recumbent-bike-machine', 'air-bike-machine'], ['elliptical-machine', 'stepper-machine', 'stair-machine'], ['biceps-machine', 'preacher-bench', 'triceps-machine'], ['captains-chair', 'dip-bars', 'assisted-machine'], ['roman-chair', 'decline-ab-bench'], ['seated-calf', 'standing-calf'], ['rower-machine', 'ski-machine'], ['hip-thrust', 'glute-kickback']];
+const ALIKE = `chest-press chest-press-converging bench-plate horizontal-bench-plate incline-press-machine decline-press-machine
+incline-press-machine super-incline-plate shoulder-press-plate
+decline-press-machine wide-chest-plate
+chest-back-plate bench-plate high-row-machine
+pec-fly-machine pec-fly-handle pec-deck super-fly-plate
+lat-pulldown-machine lat-pulldown-fixed front-pulldown-plate wide-pulldown-plate high-row-machine
+row-machine row-diverging row-plate low-row-plate dy-row-plate mid-row-rocking
+seated-row-cable mid-row-rocking row-machine
+t-bar-machine iso-t-bar-plate
+pullover-machine lat-pulldown-machine
+shoulder-press-machine shoulder-press-converging shoulder-press-plate super-incline-plate
+lateral-raise-machine lateral-raise-facing lateral-raise-plate
+biceps-machine biceps-back biceps-plate preacher-bench
+triceps-machine triceps-overhead seated-dip dip-plate
+seated-dip dip-plate assisted-machine
+leg-press-machine leg-press-seated squat-press-plate
+hack-squat-machine v-squat-plate pendulum-machine hack-deadlift-shrug
+belt-squat-plate squat-high-pull-plate squat-lunge-plate
+shrug-plate hack-deadlift-shrug squat-high-pull-plate
+leg-extension-machine leg-extension-plate seated-leg-curl-machine
+seated-leg-curl-machine lying-leg-curl-machine lying-leg-curl-plate kneeling-leg-curl-plate nordic-plate
+glute-ham-plate nordic-plate roman-chair
+hip-thrust glute-kickback glute-kneeling
+adductor abductor
+standing-calf seated-calf calf-extension tibia-plate
+ab-machine ab-oblique-plate low-back-extension-machine
+torso-rotation torso-kneeling
+smith-machine power-rack
+upright-bike-machine spin-bike-machine recumbent-bike-machine air-bike-machine
+elliptical-machine stepper-machine stair-machine
+captains-chair dip-bars assisted-machine
+roman-chair decline-ab-bench low-back-extension-machine
+rower-machine ski-machine`.split('\n').map(l => l.split(' '));
 const alike = id => [...new Set(ALIKE.filter(g => g.includes(id)).flat())].filter(i => i !== id && EQ[i]);
-const videoBox = v => `<button class="video" data-yt="${v.v}" aria-label="播放教學影片" style="background-image:url(https://i.ytimg.com/vi/${v.v}/hqdefault.jpg)"><span class="play"><svg width="26" height="26" viewBox="0 0 24 24"><path d="M7 4l14 8-14 8z" fill="currentColor"/></svg></span></button>`;
-function film(id, x = '') {
-  const e = EQ[id], r = nowBrand(id), spare = x && EX[x].d ? EX[x].d[0] : e.img;
-  return `<div class="film" data-film="${id}" data-x="${x}"><button class="video" data-yt="${r.v}" aria-label="播放 ${esc(r.b)} 官方影片" style="background-image:url(${ytPic(r, shotOf(r, x))})${spare ? `,url(images/${spare})` : ''}"><span class="play"><svg width="26" height="26" viewBox="0 0 24 24"><path d="M7 4l14 8-14 8z" fill="currentColor"/></svg></span></button>
-${e.brands.length > 1 ? `<p style="margin-top:12px">你那台長得像哪一個？</p><div class="looks" role="group" aria-label="選長得像的品牌">${e.brands.map((b, i) => `<button data-brand="${i}" aria-pressed="${b === r}"><img src="${esc(ytPic(b, shotOf(b, x).replace(/^(maxres|sd|hq)/, 'mq')))}" alt="" loading="lazy">${esc(b.b)}${e.brands.some(o => o !== b && o.b === b.b) ? ' ' + esc(b.s.split('，').pop()) : ''}</button>`).join('')}</div>` : ''}
-  <p class="mute">${esc(r.b)} ${esc(r.s)}，影片是英文${r.u ? `・<a href="${esc(r.u)}" target="_blank" rel="noopener" style="text-decoration:underline">官網照片</a>` : ''}</p></div>`;
-}
-const vidHead = v => /[\u4e00-\u9fff]/.test(v.t) ? '中文教學' : '影片教學';
-const LOAD = {
-  pin: ['重量片中間有一根可以拔出來的短棒（插銷）。插在哪一格，就是舉那一格的重量，越下面越重。', '第一次插最上面第 1 或第 2 格，試做 10 下。很輕鬆就往下移一格，做到第 10 下有點吃力、姿勢還穩，就是你的重量。'],
-  plate: ['這台要自己把槓片掛上去，有兩邊的，兩邊要一樣重。', '第一次先不掛，試做 10 下。很輕鬆再每邊加 2.5 或 5 公斤，做到第 10 下有點吃力、姿勢還穩，就是你的重量。'],
-  both: ['有重量片的機型：拔出中間的短棒（插銷），插在哪一格就是舉那一格的重量，越下面越重。要掛槓片的機型：自己掛，兩邊一樣重。', '第一次用最輕的，試做 10 下。很輕鬆就加一格，或每邊加 2.5 到 5 公斤，做到第 10 下有點吃力、姿勢還穩，就是你的重量。'],
-  assist: ['這台跟其他機器相反：重量是在幫你，數字越大越輕鬆。', '做不到 8 下就把重量加大，能輕鬆做超過 12 下就把重量減小。'],
-};
-const fixes = l => l.some(s => s.includes('→')) ? `<dl class="fix">${l.map(s => { const [a, b] = s.split('→'); return `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`; }).join('')}</dl>` : bad(l);
-function howTo(id, x) { // 站在機器前從上往下照著做：調整、動作、重量、感覺
-  const e = EQ[id], a = EX[x], w = LOAD[e.load];
-  return `<div class="how" data-id="${id}"><h2 id="how">怎麼做</h2>${e.how.length > 1 ? `<div class="chips" style="margin-bottom:6px">${e.how.map(i => `<button class="chip" data-how="${i}" aria-pressed="${i === x}">${esc(EX[i].zh)}</button>`).join('')}</div>` : ''}
-  <h3>先調整</h3>${steps(a.setup)}<h3>${e.kind === 'cardio' ? '開始' : '動作'}</h3>${steps(a.steps)}
-  <div class="feel"><b>做對的感覺</b>${esc(a.feel)}</div>
-  <h2>做幾下${w ? '、多重' : ''}</h2><p><b>${SETS[a.type]}</b></p>${w ? `<p style="margin-top:8px">${w[0]}</p><p style="margin-top:8px">${w[1]}</p>` : ''}
-  <h2>感覺怪怪的？</h2>${fixes(a.bad)}
-  ${a.v ? `<h2 id="vid">${vidHead(a.v)}</h2>${videoBox(a.v)}<p class="mute" style="margin-top:6px">${esc(a.v.t)}（${esc(a.v.c)}）</p>` : ''}</div>`;
-}
-async function vEq(id) {
-  const e = eqOf(id); if (!e) return `${back('找不到')}<p class="card">這個器材不存在。</p>`;
-  const list = e.ex.map(x => ({ id: x, ...EX[x] })), hi = [...new Set(list.flatMap(x => x.p))], lo = [...new Set(list.flatMap(x => x.s))].filter(m => !hi.includes(m)), rest = list.filter(x => !e.how?.includes(x.id));
-  const groups = PARTS.map(p => [p[1], rest.filter(x => partOf(x.p[0]) === p)]).filter(g => g[1].length);
-  const pic = myPic[id] || (e.brands && !LOCAL.has(id) ? '' : 'images/' + e.img), al = alike(id), src = myPic[id] ? '你拍的照片' : '每家品牌外型會有差', v = e.how && EX[e.how[0]].v;
-  return `${back(full(e))}
-  <h2>能練到的部位</h2>${hitCard(hi, lo, eqDoes(e))}
-  ${pic ? `<img class="hero" src="${esc(pic)}" alt="${esc(e.zh)}"><p class="mute" style="margin-top:8px">${src}</p>` : film(id)}
-  <p style="margin-top:10px"><b>怎麼認：</b>${esc(e.look)}</p>
-  <div class="row" style="margin-top:12px">${v ? `<button class="btn sec grow" data-jump="vid">${/[\u4e00-\u9fff]/.test(v.t) ? '中文影片' : '教學影片'}</button>` : ''}${al.length ? '<button class="btn sec grow" data-jump="alike">不是這台</button>' : ''}</div>
-  ${e.how ? howTo(id, e.how[0]) : ''}
-  <div class="warn" style="margin-top:18px"><b>先注意安全</b>${esc(e.safe)}</div>
-  ${e.how ? '' : `<h2>使用前先調整</h2>${steps(e.setup)}`}
-  ${groups.length ? `<h2>${e.how ? `這台還能做（${rest.length}）` : `選一個動作，看怎麼做（${rest.length}）`}</h2>${groups.map(([z, xs]) => `<h3>${z}</h3><div class="list">${xs.map(x => exRow(x.id, (areaNames(x.id) ? areaNames(x.id) + '・' : '') + (x.s.length ? '也會練到：' + x.s.map(m => M[m]).join('、') : LV[x.lv]))).join('')}</div>`).join('')}` : ''}
-  ${al.length ? `<h2 id="alike">不是這台？長得像的還有</h2><div class="alike">${al.map(i => `<a href="#/eq/${i}">${eqThumb(i)}<span>${esc(EQ[i].zh)}</span></a>`).join('')}</div>` : ''}
-  ${pic && e.brands ? `<h2>品牌官方影片</h2>${film(id)}` : ''}
-  ${await noteCard('eq', id)}
+// 教學頁：內容和版面在 lessons/，這裡接上今天菜單、本次紀錄、自己的照片、長得像的器材
+const photoOf = id => { const l = EQ[id].brands || [], i = l.length ? l.indexOf(nowBrand(id)) : 0; return l[i]?.pic ? i : Math.max(0, l.findIndex(b => b.pic)); };
+const noOne = t => `${back('找不到')}<p class="card">${t}</p>`;
+async function lesson(id, x, o) { // o.top 標題、o.pick 換掉最上面的選單、o.more 最下面多放的
+  const e = EQ[id], al = alike(id), ref = refOf(id, x), olds = [...(EX[x].eq[0] === id ? ['ex:' + x] : []), ...(ref !== id && e.ex[0] === x ? ['eq:' + id] : [])];
+  const pic = myPic[id] ? `<img class="own" src="${esc(myPic[id])}" alt="你拍的${esc(e.zh)}"><p class="mute" style="margin-top:6px">你拍的這台。下面是官網照片，號碼是要調的地方。</p>` : '';
+  return `${o.top}<div class="teach" data-eq="${id}" data-ex="${x}">${TEACH.page(id, x, photoOf(id), { pick: o.pick, mine: pic, under: al.length ? '<button class="look" data-jump="alike">不是這台？看長得像的</button>' : '' })}</div>
+  ${await noteCard('eq', ref, olds)}
   <div class="row" style="margin-top:12px"><button class="btn sec grow" data-mine="${esc(id)}">${mine.has(id) ? '★ 我的健身房' : '☆ 我的健身房'}</button><button class="btn sec" data-mypic="${esc(id)}">${myPic[id] ? '重拍' : '換成我拍的'}</button>${myPic[id] ? `<button class="btn sec" data-rmpic="${esc(id)}">刪照片</button>` : ''}</div>
-  <p class="links"><a href="${yt(e.zh + ' 使用教學')}" target="_blank" rel="noopener">在 YouTube 找更多中文教學</a></p>${e.alias?.length ? `<p class="mute" style="margin-top:14px">也有人叫它：${esc(e.alias.join('、'))}</p>` : ''}
-  ${await planBar('eq', id)}`;
+  ${al.length ? `<h2 id="alike">不是這台？長得像的還有</h2><p style="margin-bottom:10px"><b>怎麼認這台：</b>${esc(e.look)}</p><div class="alike">${al.map(i => `<a href="#/eq/${i}">${eqThumb(i)}<span>${esc(EQ[i].zh)}</span></a>`).join('')}</div>` : ''}${o.more || ''}
+  <p class="links"><a href="${yt(o.find + ' 教學')}" target="_blank" rel="noopener">在 YouTube 找更多中文教學</a></p>${e.alias?.length ? `<p class="mute" style="margin-top:14px">也有人叫它：${esc(e.alias.join('、'))}</p>` : ''}
+  ${await planBar('eq', ref)}`;
 }
-async function vEx(id) {
-  const e = EX[id]; if (!e) return `${back('找不到')}<p class="card">這個動作不存在。</p>`;
-  return `${back(full(e))}
-  <h2>能練到的部位<span class="mute" style="font-weight:400;margin-left:8px">${LV[e.lv]}</span></h2>${hitCard(e.p, e.s, areaNames(id) || e.p.map(m => M[m]).join('、'))}
-  ${e.film ? film(e.film, id) : ''}
-  ${e.d ? `<div class="frames"><img src="images/${e.d[0]}" alt="${esc(e.zh)} 位置一"><img src="images/${e.d[1]}" alt="${esc(e.zh)} 位置二"></div><p class="mute" style="margin-top:6px">在這兩個位置之間來回</p>` : ''}
-  <div style="margin-top:12px">${e.v ? `${e.film ? `<h2>${vidHead(e.v)}</h2>` : ''}${videoBox(e.v)}<p class="mute" style="margin-top:6px">${esc(e.v.t)}（${esc(e.v.c)}）</p>` : e.film ? '' : '<p class="card mute">這個動作還沒有挑到合適的影片，可以用下面的連結找。</p>'}
-  <p class="links">${e.v ? `<a href="https://www.youtube.com/watch?v=${e.v.v}" target="_blank" rel="noopener">在 YouTube 開啟</a>` : ''}<a href="${yt(e.zh.replace(/（.*?）/g, '') + ' 教學')}" target="_blank" rel="noopener">找中文教學影片</a></p></div>
-  ${e.lv === 3 ? '<div class="warn" style="margin-top:12px"><b>這是進階動作</b>第一次做請找教練在旁邊看，先用空槓或徒手。</div>' : ''}
-  ${e.setup ? `<h2>先調整（${esc(EQ[e.on].zh)}）</h2>${steps(e.setup)}` : ''}<h2>怎麼做</h2>${steps(e.steps)}${e.feel ? `<div class="feel"><b>做對的感覺</b>${esc(e.feel)}</div>` : ''}
-  <h2>做多少</h2><div class="card">${SETS[e.type]}${'SHIC'.includes(e.type) ? '<p class="mute">重量選到做完還覺得能再做 2-3 下就對了。每組都輕鬆做滿，下次再加一點。</p>' : ''}</div>
-  <h2>${e.feel ? '感覺怪怪的？' : '常見錯誤'}</h2>${fixes(e.bad)}<h2>小訣竅</h2><p>${esc(e.tip)}</p>
-  <div class="warn" style="margin-top:14px"><b>什麼時候要停</b>關節刺痛、胸悶、頭暈，馬上停下來。肌肉痠是正常的，刺痛不是。</div>
-  <h2>可以用這些器材做</h2><div class="list">${e.eq.map(i => eqRow(i, EQ[i])).join('')}</div>${await (e.on && EQ[e.on].ex.length === 1 ? noteCard('eq', e.on, 'ex:' + id) : noteCard('ex', id))}
-  ${await (e.on && EQ[e.on].ex.length === 1 ? planBar('eq', e.on) : planBar('ex', id))}`;
+const bare = z => z.replace(/（.*?）/g, '');
+async function vEq(id, x) { // #/eq/器材/動作，沒寫動作就是第一個
+  const e = eqOf(id); if (!e) return noOne('這個器材不存在。'); if (!e.ex.includes(x)) x = e.ex[0];
+  const b = e.brands?.[photoOf(id)];
+  return lesson(id, x, { top: back(`${esc(e.zh)}<span class="en">${esc(b?.en ? `${b.b} ${b.en}` : e.en)}</span>`), find: bare(e.zh) });
+}
+async function vEx(x, id) { // #/ex/動作/器材：同一個動作可以用好幾種器材做，最上面選用哪個
+  const e = EX[x]; if (!e) return noOne('這個動作不存在。'); if (!e.eq.includes(id)) id = e.eq[0];
+  return lesson(id, x, { top: back(full(e)), find: bare(e.zh), pick: `<p class="gp">用什麼做</p><div class="row">${e.eq.map(i => `<button data-with="${i}" aria-pressed="${i === id}">${esc(EQ[i].zh)}</button>`).join('')}</div>`, more: `<h2>這個器材的其他動作</h2><div class="list">${eqRow(id, EQ[id])}</div>` });
 }
 
 /* ── 設定 ── */
@@ -743,7 +760,7 @@ async function render() {
   const h = location.hash || '#/today', [, page, id] = h.split('/'), my = ++rid;
   if (last && last !== h) scrolls[last] = scrollY;
   let html;
-  try { html = await ({ today: vToday, log: vLog, gym: () => vGym(), m: () => vGym(id, h.split('/')[3]), eq: () => vEq(id), ex: () => vEx(id), set: vSet, pick: () => vPick(id), credits: vCredits }[page] || vToday)(); }
+  try { html = await ({ today: vToday, log: vLog, gym: () => vGym(), m: () => vGym(id, h.split('/')[3]), eq: () => vEq(id, h.split('/')[3]), ex: () => vEx(id, h.split('/')[3]), set: vSet, pick: () => vPick(id), credits: vCredits }[page] || vToday)(); }
   catch (e) { html = `<h1>讀不到資料</h1><p class="card" style="margin-top:12px">${esc(e.message || e)}</p>`; }
   if (my !== rid) return;
   const rows = $$('#view .scroll').map(c => c.scrollLeft), same = last === h || stay;
@@ -754,7 +771,7 @@ async function render() {
   if ($('#parts')) { const c = $('#parts [aria-current]'), r = c?.parentElement; if (c) r.scrollLeft = c.offsetLeft - r.offsetLeft - (r.clientWidth - c.offsetWidth) / 2; }
   const tab = { m: 'gym', eq: 'gym', ex: 'gym', pick: 'today', credits: 'set' }[page] || page || 'today';
   $$('#tabs a').forEach(a => a.getAttribute('href') === '#/' + tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-  if (last !== h) { if (!stay) scrollTo(0, going ? 0 : scrolls[h] || 0); last = h; } going = stay = false; flow();
+  if (last !== h) { if (!stay) scrollTo(0, going ? 0 : scrolls[h] || 0); last = h; if (toPics) $('#pics')?.scrollIntoView(); } toPics = false; going = stay = false; flow();
 }
 let going = false, stay = false; // stay：同一頁裡換選項，捲到哪裡就留在哪裡
 /* 搜尋算一層：開始打字就在瀏覽紀錄多放一格，所以「‹」、點標題、從左邊滑回來都先收起搜尋，再一次才離開這頁 */
@@ -822,10 +839,10 @@ document.addEventListener('click', async e => {
   else if (t('[data-plan]')) { const k = t('.addbar').dataset.kindRef, on = t('[data-plan]').getAttribute('aria-pressed') === 'true'; setPlan(`plan:${dayStr()}:${k}`, !on); }
   else if (b = t('[data-unplan]')) setPlan(b.dataset.unplan, false);
   else if (t('[data-allex]')) { qAll = true; $('#res').innerHTML = results(); }
-  else if (b = t('[data-how]')) { const e = b.closest('.how'); e.outerHTML = howTo(e.dataset.id, b.dataset.how); }
+  else if (b = t('.teach [data-x], .teach [data-with]')) { const d = b.closest('.teach').dataset, on = location.hash.startsWith('#/ex/'); stay = true; history.replaceState(null, '', on ? `#/ex/${d.ex}/${b.dataset.with}` : `#/eq/${d.eq}/${b.dataset.x}`); render(); } // 換動作、換器材：留在原本捲到的位置
   else if (b = t('[data-jump]')) $('#' + b.dataset.jump)?.scrollIntoView({ behavior: 'smooth' });
   else if (b = t('[data-gymbrand]')) { cfg.brand = b.dataset.gymbrand; for (const k in at) delete at[k]; saveCfg(); $$('[data-gymbrand]').forEach(c => c.setAttribute('aria-pressed', c === b)); $('#kinds').innerHTML = kindList(); }
-  else if (b = t('[data-brand]')) { const f = b.closest('.film'), id = f.dataset.film; at[id] = +b.dataset.brand; cfg.brand = EQ[id].brands[at[id]].b; saveCfg(); f.outerHTML = film(id, f.dataset.x); $(`.film [data-brand="${at[id]}"]`)?.focus({ preventScroll: true }); }
+  else if (b = t('.teach [data-b]')) { const id = b.closest('.teach').dataset.eq; at[id] = +b.dataset.b; cfg.brand = EQ[id].brands[at[id]].b; saveCfg(); stay = true; render(); }
   else if (b = t('[data-yt]')) { const d = document.createElement('div'); d.className = 'video'; d.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${b.dataset.yt}?autoplay=1&playsinline=1&rel=0" title="教學影片" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`; b.replaceWith(d); }
   else if (b = t('.zoom path[data-area]')) { const id = b.dataset.area, [part, cur] = gAt.split('/'); if (AREAS[part].list.some(x => x.id === id)) { stay = true; history.replaceState(null, '', `#/m/${part}${cur === id ? '' : '/' + id}`); render(); } }
   else if (b = t('.pick path[data-m]')) { going = true; location.hash = '#/m/' + partOf(b.dataset.m)[0]; }
