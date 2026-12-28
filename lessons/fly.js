@@ -152,36 +152,34 @@ const man=x=>{const b=x.l==='rear';return `<svg viewBox="0 0 80 172"><g fill="#c
 /* 這台能練的部位。只留可以主要練的兩個；上胸、下胸、中背、前肩、側肩使用者說拿掉（2026-12-27） */
 const XK={'pec-deck-fly':'chest','reverse-pec-deck':'rear'};
 const FM={
- chest:{l:'pec',n:'整片胸',sub:'背靠椅墊',g:0,hi:BP.chest,lo:BP.fd,main:'整片胸',also:'肩膀前面'},
- rear:{l:'rear',n:'後肩',sub:'面向椅墊',g:0,hi:BACK.rd,lo:BACK.mb+BACK.sd,main:'肩膀後面',also:'中背、肩膀外側'}};
+ chest:{l:'pec',n:'夾胸 · 練胸',sub:'背靠椅墊',g:0,hi:BP.chest,lo:BP.fd,main:'胸大肌',also:'三角肌前束'},
+ rear:{l:'rear',n:'反向飛鳥 · 練後肩',sub:'面向椅墊',g:0,hi:BACK.rd,lo:BACK.mb+BACK.sd,main:'三角肌後束',also:'中背、肩膀外側'}};
 const ALSO={chest:'新手先學這個。上胸和下胸會一起練到。',rear:'反過來坐，練的部位就真的換了。從輕重量重新試起。肩膀深層的小肌肉（旋轉肌）也會順便練到，不用當成目標。'};
 const MYTH=`<h2>這台不用特別練</h2><div class="fix"><p><b>內胸、外胸</b>沒有依據能分開練。不要為了練外胸，把手開得更大</p><p><b>手臂後側（三頭）</b>這台出力很少。換三頭伸展機</p><p><b>一次一隻手</b>沒有依據會練到別的部位，先用雙手</p></div>`;
 const parts=pick=>{const x=FM[M],btn=f=>Object.entries(FM).filter(([,v])=>f(v)).map(([k,v])=>`<button data-x="${Object.keys(XK).find(i=>XK[i]===k)}" aria-pressed="${k===M}">${v.n}${v.sub?`<small>${v.sub}</small>`:''}</button>`).join('');
  return `<div class="pt">${pick??`<p class="gp">這台可以練</p><div class="row">${btn(()=>1)}</div>`}
- <div class="body">${man(x)}<div><i><span class="dot" style="background:var(--hi)"></span>主要練</i><b>${x.main}</b></div><div><i><span class="dot" style="background:var(--lo)"></span>也會練到</i><b>${x.also}</b></div></div>
+ <div class="body">${M==="chest"?LS.man(["chest"],["frontdelt"]):LS.man(["reardelt"],["midback","sidedelt"])}<div><i><span class="dot" style="background:var(--hi)"></span>主要練</i><b>${x.main}</b></div><div><i><span class="dot" style="background:var(--lo)"></span>也會練到</i><b>${x.also}</b></div></div>
  <p class="also">${ALSO[M]}</p></div>`};
 let M='chest',L='pec';const l=()=>LES[L];
 const photo=t=>`<svg viewBox="180 40 800 1100" role="img" aria-label="Matrix 蝴蝶機／反向飛鳥機"><image href="${IMG}" width="1200" height="1200"/>${t?tag(1,[[711,762]],930,700)+tag(2,[[400,190],[645,166]],520,280)+tag(3,[[530,965]],290,1000)+tag(4,l().grip,L==='pec'?450:470,L==='pec'?690:430):''}</svg>`;
 const ask=()=>`<p class="warnln">${l().ask}</p>`;
-const tail=()=>`<h2>做多少</h2><div class="do"><div><b>3</b>組</div><div><b>10</b>下</div><div><b>90</b>秒休息</div></div><p class="mute" style="margin-top:8px">這是建議的起點，次數照<a href="https://pubmed.ncbi.nlm.nih.gov/19204579/" target="_blank" rel="noopener">美國運動醫學會</a>給新手的 8–12 下。${L==='pec'?'夾':'打開'}的時候吐氣，回來吸氣，依控制能力放慢回程。做完鐵片碰到了，再一次放一隻手，起身小心頭上的橫架。</p><p style="margin-top:10px"><b>什麼時候加重量：</b>先增加次數，能連續幾次穩定完成目標、仍有餘力且無痛，再考慮微幅加重。小加重片依型號而異，先看標示。加一整格後做不滿 8 下，或姿勢跑掉，就退回來。<span class="mute">（怎麼加是教學經驗）</span></p><h2>哪些地方可能出力</h2><div class="fg yes" style="padding:12px 16px;text-align:left;font-size:17px">✓ ${L==='pec'?'胸大肌主要出力，前肩也可能有感覺。沒有痠感不代表做錯。':'後肩與肩胛周圍可能出力，先看動作是否穩定。'}</div><h2>感覺怪怪的？</h2><p class="mute" style="font-size:15px">這一段是教學經驗，不是研究。只要會痛，就停。</p><div class="fix">${l().feel.slice(1).map(f=>`<p><b>${f[0]}</b>${f[1]}</p>`).join('')}</div>${L==='pec'?MYTH:rearNote}${STOP}<button class="btn sec" style="margin-top:20px" data-yt="3dJzVebHVos">▶ 看官方影片（要有網路）</button>${SRC}${L==='pec'?'<p class="mute">動畫參考 <a href="https://www.strengthlog.com/machine-chest-fly/">器械夾胸</a>、<a href="https://www.acefitness.org/resources/everyone/exercise-library/21/lying-chest-fly/">閉握與手腕（仰臥飛鳥）</a>、<a href="https://www.kenhub.com/en/library/anatomy/major-pectoralis-muscle">胸大肌解剖</a>。肌肉上色為示意。</p>':''}`;
+const tail=()=>`<h2>做多少（範例）</h2><div class="do"><div><b>3</b>組</div><div><b>10</b>下</div><div><b>90</b>秒休息</div></div><p class="mute" style="margin-top:8px">這是建議的起點，次數照<a href="https://pubmed.ncbi.nlm.nih.gov/19204579/" target="_blank" rel="noopener">美國運動醫學會</a>給新手的 8–12 下。${L==='pec'?'夾':'打開'}的時候吐氣，回來吸氣，依控制能力放慢回程。做完鐵片碰到了，再一次放一隻手，起身小心頭上的橫架。</p><p style="margin-top:10px"><b>什麼時候加重量：</b>先增加次數，能連續幾次穩定完成目標、仍有餘力且無痛，再考慮微幅加重。小加重片依型號而異，先看標示。加一整格後做不滿 8 下，或姿勢跑掉，就退回來。<span class="mute">（怎麼加是教學經驗）</span></p><h2>哪些地方可能出力</h2><div class="fg yes" style="padding:12px 16px;text-align:left;font-size:17px">✓ ${L==='pec'?'胸大肌主要出力，前肩也可能有感覺。沒有痠感不代表做錯。':'後肩與肩胛周圍可能出力，先看動作是否穩定。'}</div><h2>感覺怪怪的？</h2><p class="mute" style="font-size:15px">這一段是教學經驗，不是研究。只要會痛，就停。</p><div class="fix">${l().feel.slice(1).map(f=>`<p><b>${f[0]}</b>${f[1]}</p>`).join('')}</div>${L==='pec'?MYTH:rearNote}${STOP}<button class="btn sec" style="margin-top:20px" data-yt="3dJzVebHVos">▶ 看官方影片（要有網路）</button>${SRC}${L==='pec'?'<p class="mute">動畫參考 <a href="https://www.strengthlog.com/machine-chest-fly/">器械夾胸</a>、<a href="https://www.acefitness.org/resources/everyone/exercise-library/21/lying-chest-fly/">閉握與手腕（仰臥飛鳥）</a>、<a href="https://www.kenhub.com/en/library/anatomy/major-pectoralis-muscle">胸大肌解剖</a>。肌肉上色為示意。</p>':''}`;
 const st=(n,pic,t,d,ok,id)=>`<div class="st">${pic}<div><b><span class="n">${n}</span>${t}</b><p>${d}</p>${ok?`<p class="ok">${ok}</p>`:''}</div></div>`;
 const shortFilm=`<details class="fly-film"><summary><span class="fly-thumbnail" aria-hidden="true"></span><span><b>3D 夾胸示範 · 24 秒</b><small>肩膀、握法、手腕和手肘的正誤對照</small></span><span class="fly-icon" aria-hidden="true"></span></summary>
 <video playsinline controls preload="none" poster="videos/pec-deck-fly.jpg?v=2" aria-label="蝴蝶機夾胸，直握把式，無聲繁體中文字幕" src="videos/pec-deck-fly.mp4?v=2">請用支援 MP4 的瀏覽器觀看。</video>
 <p class="mute">直握把式動作示意，紅叉為常見錯誤。器材設定以機身說明為準。<a href="videos/pec-deck-fly.mp4?v=2">單獨播放</a></p></details>`;
 const rearNote='<h2>反向飛鳥的重點</h2><p>後肩與肩胛周圍肌群共同參與。依握把設計與舒適度選握法，別為了多拉一點而把胸口抬離靠墊。</p>';
-function drawA(o){const P=L==='pec',q=l().steps;return`${parts(o.pick)}${o.mine||''}<div class="pic">${photo(1)}</div>
- <div class="leg">${['選重量','握臂起點','椅子高低',P?'抓直的握把':'握把，先抓橫的'].map((x,i)=>`<span><i class="n" style="font-style:normal">${i+1}</i>${x}</span>`).join('')}</div>
- <p class="mute" style="margin-top:6px">頭上有橫架，兩支長握臂垂下來，每支都有直的和橫的握把。這台可以反過來坐。</p>${o.under||''}${ask()}
+function drawA(o){const P=L==='pec',q=l().steps;return`${parts(o.pick)}${GUIDE.fly(P)}${ask()}<details class="adjust"><summary>器械調整與握把位置</summary>${o.mine||''}<div class="machine-art">${pecDiagram(!P)}</div>${o.under||''}
  <h2>先調這四個地方</h2>
- ${st(1,zoom(705,775,250,[[711,762,24]]),'選重量',P?'黃色插銷插到最上面第 1 格學動作，不要急著加。手指和毛巾不要伸進鐵片中間。':'比練胸輕很多，黃色插銷先插最上面第 1 格。手指和毛巾不要伸進鐵片中間。')}
- ${st(2,zoom(520,165,330,[[400,190,26],[645,166,26]]),'調握臂起點',q[1].s+'。'+q[1].d,q[1].c)}<div class="${q[1].duo.length>2?'tri':'duo'}">${q[1].duo.map(d=>fg(...d)).join('')}</div>
- <div style="height:14px"></div>${st(3,zoom(490,930,250,[[530,965,34]]),'調椅子','扳椅子下面的黃色把手，椅子就能上下移。椅子調高，手會變低；椅子調低，手會變高。機身說明牌寫的不一樣，就照說明牌。',P?'坐好抓直的握把：手在胸口中間到肩膀之間，手肘比肩膀低一點，不要高過肩膀':'抓好以後，拳頭在肩膀高度，或低一點點。直的和橫的高度不同，換握法要重看一次')}${q[2].v}
- <div style="height:14px"></div>${st(4,zoom(362,P?570:555,P?200:210,P?[[337,590,38]]:[[392,527,34],[337,590,34]]),'抓握把',q[5].s+'。'+(P?'打開時手掌朝前。一次抓一邊。':''))}
- ${P?shortFilm:""}
+ ${st(1,'','選重量',P?'黃色插銷插到最上面第 1 格學動作，不要急著加。手指和毛巾不要伸進鐵片中間。':'比練胸輕很多，黃色插銷先插最上面第 1 格。手指和毛巾不要伸進鐵片中間。')}
+ ${st(2,'','調握臂起點',q[1].s+'。'+q[1].d,q[1].c)}<div class="${q[1].duo.length>2?'tri':'duo'}">${q[1].duo.map(d=>fg(...d)).join('')}</div>
+ <div style="height:14px"></div>${st(3,'','調椅子','扳椅子下面的黃色把手，椅子就能上下移。椅子調高，手會變低；椅子調低，手會變高。機身說明牌寫的不一樣，就照說明牌。',P?'坐好抓直的握把：手在胸口中間到肩膀之間，手肘比肩膀低一點，不要高過肩膀':'抓好以後，拳頭在肩膀高度，或低一點點。直的和橫的高度不同，換握法要重看一次')}${q[2].v}
+ <div style="height:14px"></div>${st(4,'','抓握把',q[5].s+'。'+(P?'打開時手掌朝前。一次抓一邊。':''))}
+ </details><div class="full">${P?shortFilm:""}
  <h2>動作要點 · ${P?'胸':'後肩'}</h2><p class="mute" style="font-size:15px;margin-bottom:4px">每組開始前照順序念：${P?'坐滿、背打直、肩膀放低、手腕直、手肘微彎，再夾':'胸口貼墊、肩膀放低、手腕直、手肘微彎，再打開'}。</p>
  ${[3,4,5,6,7].map(i=>{const x=q[i];return `<div class="ps"><h3>${x.t}</h3>${x.v}<p>${x.s}。${x.d}</p><p class="ok">檢查：${x.c}</p><div class="bads">${x.bad.map(b=>`<div>${b[0]}<p><b>✗ ${b[1]}</b>${b[2]}</p></div>`).join('')}</div></div>`}).join('')}
  <h2>${P?'夾到中間，慢慢打開':'往兩旁打開，慢慢回來'}</h2><div class="warnln" style="margin:0 0 12px"><b>先用可控的輕阻力熟悉路徑，疼痛就停止。</b><br>不要憋氣。不要用甩的。鐵片輕輕放，不要「鏘」一聲。<p class="mute" style="color:inherit;margin-top:6px">不憋氣、先從輕的開始、會痛就停：<a href="https://www.aafp.org/pubs/afp/issues/2003/0115/p371.html" target="_blank" rel="noopener">美國家庭醫師學會</a>。不要甩、鐵片輕放：教學經驗。</p></div><div class="duo">${P?`<div class="fg">${flyTop(6,{path:[6,84]})}<b>夾到中間</b>邊夾邊吐氣<br>兩手快碰到就停一下</div><div class="fg">${flyTop(88,{path:[88,10]})}<b>慢慢打開</b>平穩控制速度<br>手肘快到身體兩側就停</div>`:`<div class="fg">${flyTop(80,{rear:1,path:[80,6]})}<b>往兩旁打開</b>邊打開邊吐氣<br>上手臂一直線就停</div><div class="fg">${flyTop(2,{rear:1,path:[2,76]})}<b>慢慢回來</b>平穩控制速度<br>鐵片快碰到就停</div>`}</div>
- ${tail()}`}
+ ${tail()}</div>`}
 /* o：pick 換掉最上面的選單、mine 自己拍的照片、under 照片下面多放的東西 */
 return(x,o={})=>{M=XK[x]||'chest';L=FM[M].l;return drawA(o)};
 })();

@@ -774,6 +774,7 @@ async function render() {
   if (my !== rid) return;
   const rows = $$('#view .scroll').map(c => c.scrollLeft), same = last === h || stay;
   $('#view').innerHTML = html;
+  const guide = $('#view .teach[data-eq]'); if (guide) GUIDE.mount(guide,photoOf(guide.dataset.eq));
   if (same) $$('#view .scroll').forEach((c, i) => { c.scrollLeft = rows[i] || 0; });
   if (page === 'set') bindSet();
   if (page === 'pick') pickList();

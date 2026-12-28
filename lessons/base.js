@@ -3,13 +3,98 @@ window.LS={M:{},E:{},F:{}};
 {
 const {side,front,grip,feet,top}=FIG;
 LS.MN={chest:'整片胸',upperchest:'上胸',frontdelt:'肩膀前面',sidedelt:'肩膀外側',reardelt:'肩膀後面',triceps:'肱三頭肌（上臂後側）',biceps:'屈肘肌群（含肱二頭肌、肱肌）',forearm:'前臂',lats:'背的兩側',midback:'背的中間',traps:'斜方肌（上、中、下束）',lowback:'下背（腰的兩旁）',abs:'肚子',obliques:'腰的側邊',hipflexors:'髖屈肌（含髂腰肌、股直肌）',quads:'股四頭肌（大腿前側）',hams:'腿後肌群（大腿後側）',glutes:'臀大肌',adductors:'大腿內側',abductors:'髖外展肌（含臀中、小肌）',calves:'小腿後側（腓腸肌、比目魚肌）',shin:'小腿前面',neck:'脖子',rotator:'肩膀深層小肌肉',heart:'心臟和肺',recovery:'放鬆肌肉'};
-const BODY='<circle cx="40" cy="13" r="10"/><path d="M25 27H55Q66 28 67 42L72 82H64L58 50V80L56 146H44L40 92L36 146H24L22 80V50L16 82H8L13 42Q14 28 25 27Z"/>';
-const mm=(d,e)=>`<path d="${d}"/><path d="${e}"/>`;
-const FR={chest:mm('M26 34H39V51Q28 53 25 46Z','M41 34H54L55 46Q52 53 41 51Z'),upperchest:mm('M26 32H39V40H25Z','M41 32H54L55 40H41Z'),frontdelt:mm('M15 33Q19 28 25 30L22 40H14Z','M65 33Q61 28 55 30L58 40H66Z'),sidedelt:mm('M12.500 46Q12 31 20 28L17.500 46Z','M67.500 46Q68 31 60 28L62.500 46Z'),biceps:mm('M14 43L20 42L18.500 59L11.500 59Z','M66 43L60 42L61.500 59L68.500 59Z'),forearm:mm('M11.200 62L18 62L15.500 80H9Z','M68.800 62L62 62L64.500 80H71Z'),abs:'<path d="M33 54H47V79H33Z"/>',obliques:mm('M23 53L31 55V79H23Z','M57 53L49 55V79H57Z'),hipflexors:mm('M25 78L34 84L31 93L26 86Z','M55 78L46 84L49 93L54 86Z'),quads:mm('M23.500 86L37 88L35.500 114H25Z','M56.500 86L43 88L44.500 114H55Z'),adductors:mm('M36 84L39.500 92L37.500 112L34 108Z','M44 84L40.500 92L42.500 112L46 108Z'),abductors:mm('M22 76L26 77L25.500 92L22.500 90Z','M58 76L54 77L54.500 92L57.500 90Z'),shin:mm('M25 121H35.500L35 138H25Z','M55 121H44.500L45 138H55Z'),neck:'<path d="M35 22H45V30H35Z"/>',rotator:mm('M18 31H25V39H18Z','M62 31H55V39H62Z'),heart:'<path d="M40 52C24 42 30 32 40 39C50 32 56 42 40 52Z"/>',recovery:mm('M23.500 86L37 88L35.500 114H25Z','M56.500 86L43 88L44.500 114H55Z')};
-const BK={reardelt:mm('M17 31Q21 27 27 29L25 41H15Z','M63 31Q59 27 53 29L55 41H65Z'),triceps:mm('M14 43L20 42L18.500 59L11.500 59Z','M66 43L60 42L61.500 59L68.500 59Z'),traps:'<path d="M40 20L27 29L40 46L53 29Z"/>',midback:mm('M29 36H39V58H33Z','M51 36H41V58H47Z'),lats:mm('M24 43L32 50L36 66L26 62Z','M56 43L48 50L44 66L54 62Z'),lowback:'<path d="M32 62H48V78H32Z"/>',glutes:mm('M23 80Q31 77 39 82V93Q30 98 23.500 92Z','M57 80Q49 77 41 82V93Q50 98 56.500 92Z'),hams:mm('M24.500 97H37L35.500 117H25Z','M55.500 97H43L44.500 117H55Z'),calves:mm('M25 121H35.500L34.500 137H25.500Z','M55 121H44.500L45.500 137H54.500Z'),abductors:FR.abductors,sidedelt:FR.sidedelt,forearm:FR.forearm,rotator:mm('M18 32H27V42H20Z','M62 32H53V42H60Z'),adductors:FR.adductors,neck:FR.neck,obliques:FR.obliques};
-const one=(v,p,s)=>{const m=v?BK:FR;return`<svg viewBox="0 0 80 172" role="img" aria-label="${v?'背面':'正面'}"><g fill="#c3d8d1">${BODY}</g>${v?'<path d="M40 27V80" stroke="#8fb0a7" stroke-width="1.500" fill="none"/>':'<path d="M36 13h1.500M42.500 13H44M36.500 18Q40 20 43.500 18" stroke="#6f938a" stroke-width="1.600" fill="none"/>'}<g fill="#ffbd7a">${s.map(x=>m[x]||'').join('')}</g><g fill="#e8552f">${p.map(x=>m[x]||'').join('')}</g><text x="40" y="167" text-anchor="middle" font-size="17" font-weight="700" fill="#0f2e2c">${v?'背面':'正面'}</text></svg>`};
-/* 主要練的肌肉在哪一面就畫哪一面，兩面都有就畫兩個 */
-LS.man=(p,s)=>{const bk=['reardelt','triceps','traps','midback','lats','lowback','glutes','hams','calves'],fr=['hipflexors','chest','upperchest','frontdelt','biceps','abs','quads','shin','heart','recovery','adductors','neck','obliques','rotator','sidedelt','forearm','abductors'],a=[...p,...s],f=a.some(x=>fr.includes(x)),b=a.some(x=>bk.includes(x)),pb=p.some(x=>bk.includes(x));const o=[f||!b?one(0,p,s):'',b?one(1,p,s):''];return`<div class="mn">${(pb?o.reverse():o).join('')}</div>`};
+/* 肌群圖。沿中線鏡射左半身，正背面各有獨立肌束。共用部位只在所需視角著色。 */
+const BODY='M50 19H44L43 27Q39 31 28 33Q18 34 16 45L13 63Q8 70 6 85L2 93L3 100Q6 105 9 102L10 94L12 97Q15 98 13 92L12 87L20 70L24 63L28 52L32 70L30 85Q24 100 26 120L29 139Q25 150 30 165L33 183L28 191Q26 197 39 194L42 190L40 182Q46 157 43 140L50 109'
+const FR={
+ neck:'M44 22L43 29L49 35L48 27Z',
+ sidedelt:'M28 33Q15 35 16 52L19 54Q18 43 28 33Z',
+ frontdelt:'M32 35Q20 35 20 53L29 45L36 37Z',
+ chest:'M28 46L36 37L49 39V51Q47 57 34 54Z',
+ upperchest:'M29 45L36 37L49 39V44Q39 43 29 45Z',
+ biceps:'M22 51L27 48Q29 57 19 66Q16 60 22 51Z',
+ forearm:'M14 63Q8 69 7 86L15 74L18 67Z M19 68L9 87L12 86Z',
+ abs:'M49 56Q40 54 39 60L40 64H49Z M49 65H40V72H49Z M49 73H40V80H49Z M49 81H40L44 91L49 95Z',
+ obliques:'M30 54L38 58L39 78L41 88L31 82L33 70Z',
+ hipflexors:'M32 83L46 94L41 108L35 97Z',
+ abductors:'M31 85Q25 98 26 110L33 94Z',
+ adductors:'M40 100L49 107L44 127Q40 117 40 100Z',
+ quads:'M32 97Q25 109 30 132L35 137Q31 117 32 97Z M33 96Q41 103 38 129L36 136Q31 116 33 96Z M40 113Q46 134 40 138L38 134Z',
+ shin:'M31 143Q27 153 35 180H37L36 146Z',
+ heart:'M50 45C41 35 31 49 50 59Z',
+ recovery:'M29 98Q23 109 30 133L40 139L47 107L36 95Z'
+}
+const BK={
+ neck:FR.neck,sidedelt:FR.sidedelt,forearm:FR.forearm,
+ reardelt:'M32 34Q20 35 20 52L29 45L37 39Z',
+ triceps:'M19 53L27 48Q26 57 19 66L16 62Z',
+ traps:'M49 26L34 34L30 35L42 40L49 57Z',
+ midback:'M35 39L49 43V63L38 53Z',
+ rotator:'M29 45L36 39L40 51L33 52Z',
+ lats:'M29 48L38 54L47 65L43 76L34 67Z',
+ lowback:'M41 63L49 67V87L39 81Z',
+ obliques:'M32 67L39 73L37 84L31 83Z',
+ abductors:'M31 82L42 85Q32 89 27 100Z',
+ glutes:'M28 99Q33 86 45 86L49 94V106Q34 114 28 99Z',
+ adductors:'M44 109L49 107L45 126L42 118Z',
+ hams:'M27 104L34 110L32 139Q27 127 27 104Z M35 110L43 109L43 129L40 140Q35 133 35 110Z',
+ calves:'M34 143Q23 153 34 167L36 158Z M36 143Q47 147 41 167L37 161Z M33 165L38 171L41 165L38 181H35Z'
+}
+let atlasNo=0
+const one=(v,p,s,crop)=>{
+ const id='atlas'+(++atlasNo),m=v?BK:FR,label=v?'背面':'正面',y=crop==='legs'?75:0,h=crop==='upper'?104:198-y
+ const paint=k=>'url(#'+id+k+')'
+ const layer=(keys,color)=>keys.filter(k=>m[k]).map(k=>`<path d="${m[k]}" fill="${paint(color)}" stroke="${color==='red'?'#b7353e':color==='gold'?'#c46d29':'#95aaad'}"/>`).join('')
+ const rest=Object.keys(m).filter(k=>!['heart','recovery','upperchest','rotator',v?'midback':''].includes(k))
+ return `<svg viewBox="0 ${y} 100 ${h+21}" role="img" aria-label="${label}肌群示意圖">
+ <defs>
+ <linearGradient id="${id}skin" x2="1" y2=".18"><stop stop-color="#829da1"/><stop offset=".53" stop-color="#ecf3f3"/><stop offset="1" stop-color="#a9bec1"/></linearGradient>
+ <radialGradient id="${id}red" cx=".57" cy=".33" r=".73"><stop stop-color="#ff7464"/><stop offset=".62" stop-color="#e54246"/><stop offset="1" stop-color="#ae2938"/></radialGradient>
+ <linearGradient id="${id}gold" x2=".7" y2="1"><stop stop-color="#ffd18b"/><stop offset=".45" stop-color="#fa9c3b"/><stop offset="1" stop-color="#db7023"/></linearGradient>
+ <clipPath id="${id}crop"><rect y="${y}" width="100" height="${h}" rx="12"/></clipPath>
+ <g id="${id}half" stroke-width=".6" stroke-linejoin="round">
+ <path d="${BODY}" fill="${paint('skin')}" stroke="#859fa3"/>
+ ${layer(rest,'skin')}${layer(s,'gold')}${layer(p,'red')}
+ <path fill="none" stroke="#fff" stroke-opacity=".5" stroke-linecap="round" d="M25 39Q22 43 22 48M21 55L20 60M14 69L10 79${v?'M35 35L48 39M33 53L41 60M34 94Q37 89 42 89M31 114L32 128M32 148L31 157':'M31 46L47 41M32 47L47 47M33 48L46 52M36 102L36 121M29 113L31 127'}"/>
+ </g></defs>
+ <g clip-path="${paint('crop')}"><circle cx="50" cy="${y+55}" r="46" fill="#d9efeb"/>
+ <use href="#${id}half"/><use href="#${id}half" transform="translate(100 0) scale(-1 1)"/>
+ <path fill="${paint('skin')}" stroke="#8ea7a9" stroke-width=".65" d="M41 13Q40 2 50 2T59 13Q62 12 59 18L57 19Q55 25 50 26Q45 25 43 19L41 18Q38 12 41 13Z"/>
+ </g><text x="50" y="${y+h+16}" text-anchor="middle" font-weight="600" font-size="${crop==="full"?17:13}" fill="#315752">${label}</text></svg>`
+}
+const lower=new Set(['glutes','quads','hams','adductors','abductors','hipflexors','calves','shin'])
+const muscleNames={...LS.MN,chest:'胸大肌',upperchest:'胸大肌上部',reardelt:'三角肌後束',frontdelt:'三角肌前束',sidedelt:'三角肌中束',midback:'中背肌群',lats:'背闊肌',abs:'腹直肌',obliques:'腹斜肌群',rotator:'旋轉肌群（位置示意）',heart:'心肺訓練',recovery:'放鬆區域示意'}
+function atlas(p,s,whole=false){
+ const a=[...p,...s],back=a.some(k=>BK[k]&&!FR[k]),front=!back||a.some(k=>FR[k]&&!BK[k])
+ const crop=whole||a.includes('recovery')?'full':a.every(k=>lower.has(k))?'legs':a.some(k=>lower.has(k))?'full':'upper'
+ const views=[front?one(false,p,s,crop):'',back?one(true,p,s,crop):'']
+ return (p.some(k=>BK[k]&&!FR[k])?views.reverse():views).join('')
+}
+LS.man=(p,s=[])=>{
+ const main=[...new Set(p)],aux=[...new Set(s)].filter(k=>!main.includes(k))
+ return `<div class="mn" data-main="${main.join(',')}" data-aux="${aux.join(',')}"><button type="button" class="atlas-open" aria-label="放大肌群示意圖，查看各部位" aria-expanded="false">${atlas(main,aux)}</button></div>`
+}
+if(typeof document!=='undefined')document.addEventListener('click',event=>{
+ const open=event.target.closest('.atlas-open')
+ if(!open)return
+ const mn=open.parentElement,card=mn.closest('.body'),existing=card.nextElementSibling
+ if(existing?.classList.contains('atlas-panel')){existing.remove();open.setAttribute('aria-expanded','false');return}
+ const p=mn.dataset.main.split(',').filter(Boolean),s=mn.dataset.aux.split(',').filter(Boolean)
+ const panel=document.createElement('div')
+ panel.className='atlas-panel'
+ panel.innerHTML='<div class="atlas-figure"></div><div class="atlas-filter"><button type="button" aria-pressed="true">全部</button>'+
+ [p,s].map((group,i)=>group.map(k=>`<button type="button" data-region="${k}" aria-pressed="false"><i style="background:${i?'var(--lo)':'var(--hi)'}"></i>${muscleNames[k]||k}</button>`).join('')).join('')+
+ '</div><p class="mute" aria-live="polite"></p><button type="button" class="atlas-close">收起肌群圖</button>'
+ card.after(panel);open.setAttribute('aria-expanded','true')
+ const buttons=panel.querySelectorAll('.atlas-filter button')
+ function select(btn){
+  const k=btn.dataset.region
+  buttons.forEach(t=>t.setAttribute('aria-pressed',t===btn))
+  panel.firstElementChild.innerHTML=atlas(k?p.filter(v=>v===k):p,k?s.filter(v=>v===k):s,!k)
+  panel.querySelector('p').textContent=k?(p.includes(k)?'主要訓練 · ':'輔助出力 · ')+muscleNames[k]:'點選肌群名稱，單獨查看位置。'
+ }
+ buttons.forEach(btn=>btn.onclick=()=>select(btn));select(buttons[0])
+ panel.lastElementChild.onclick=()=>{open.click();open.focus()}
+})
 /* ───── 圖和文字的小零件 ───── */
 LS.fg=(ok,img,t,d='')=>`<div class="fg ${ok===2?'':ok?'yes':'no'}">${img}<b>${ok===2?'':ok?'✓ ':'✗ '}${t}</b>${d}</div>`;
 LS.good=(h,cap='這樣才對')=>`<div class="big yes"><i class="yy">✓ ${cap}</i>${h}</div>`;
@@ -56,7 +141,7 @@ LS.ADD={'assisted-machine':['chest-dip'],'leg-press-seated':['high-foot-leg-pres
 LS.slump=slump;LS.off=off;
 /* 起點、終點兩張側面圖 */
 LS.V=(g,a,b,cap='從側面看')=>good(two([side(g,0),...a],[side(g,1),...b]),cap);
-LS.MV=(h,g,a,b)=>({h,a:[side(g,0),...a],b:[side(g,1),...b]});
+LS.MV=(h,g,a,b)=>({h,g,a:[side(g,0),...a],b:[side(g,1),...b]});
 LS.wrist={bent:[hand('bent'),'手腕往後折','手腕可能承受額外壓力'],thumb:[hand('nothumb'),'拇指沒繞','手容易滑掉']};
 /* 肩膀往後往下（推的動作） */
 LS.shStand=(m=['chest'])=>B('上背穩定，肩頸放鬆',good(front({back:1,ua:46,fa:46,fl:.3,bl:1}),'從背後看'),'讓肩膀自然放鬆，避免刻意聳肩或用力下壓','軀幹穩定，肩胛骨可隨手臂自然移動，不用一直夾緊。','脖子兩旁是軟的',[front({ua:50,fa:50,fl:.2,up:12,m,no:1}),'聳肩','脖子會痠，力量跑到肩膀'],[front({ua:20,fa:20,m,no:1}),'身體往前衝','軀幹失去穩定']);
