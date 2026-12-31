@@ -17,7 +17,7 @@ p{padding:20px;line-height:1.6}
 @media(max-width:310px){button{padding:0 6px}.tools{margin:0 6px;gap:4px}.key{font-size:10px}}
 #stage{background:radial-gradient(ellipse at center,#fff,#e5e9ea)}.key{background:#fffffff0;color:#283941;border-radius:12px;padding:4px 9px;text-shadow:none}</style>
 <div id="stage"></div>
-<div class="key"><span>主要肌群</span><span>輔助肌群</span></div>
+<select id="neckMode" aria-label="頸部動作方向" hidden style="position:absolute;right:9px;top:42px;z-index:5;padding:7px;border:1px solid #7daca5;border-radius:12px;background:white;color:#075e54;font-size:14px"><option value="0">前屈</option><option value="1">後伸</option><option value="2">左側屈</option><option value="3">右側屈</option></select><button id="kickSide" hidden style="position:absolute;right:8px;top:38px;z-index:4">換左腿</button><div class="key"><span>主要肌群</span><span>輔助肌群</span></div>
 <div class="rail"><div id="track"></div><input id="seek" type="range" min="0" max="1000" value="0" aria-label="拖曳查看動作，放開後暫停"></div>
 <div class="tools"><button id="play">Ⅱ 暫停</button><strong id="phase">動作示意</strong><button id="speed" aria-label="切換播放速度">1×</button><button id="view" aria-label="切換觀看角度">斜前方 ↻</button></div>
 <script>window.poseKey=location.hash.slice(1);window.addEventListener('error',()=>{document.body.innerHTML='<p role="status" style="padding:20px">此裝置無法播放 3D。請參考下方動作說明，或使用支援 WebGL 的瀏覽器。</p>'},{once:true})</script>

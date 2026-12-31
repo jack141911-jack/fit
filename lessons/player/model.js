@@ -76,7 +76,10 @@ function rod(a,b,radius,material){
  movables.push(update)
  return mesh
 }
-const pressAngle=q=>-.155+.412*q
+// Aura G3-S10. Both curved handles rotate on the rear overhead axle.
+const pressAngle=q=>.46+.436*q
+const auraSteel=mat(0x54565a,.49,.37),auraCover=mat(0x34353a,.22,.46),auraFoam=mat(0x28282b,.03,.76),amber=mat(0xffb524)
+
 const backPlane=-10.95,seatPlane=47.5
 // Ease the posterior surface onto the pad, with a smooth transition to free tissue.
 function supported(z){
@@ -86,17 +89,22 @@ function supported(z){
 function gripAt(s,q){
  if(legsMode)return V(s*29,54,9)
  if(lat)return V(s*34,169-51*q,21)
- if(oh)return V(s*34,133+39*q,12)
+ if(oh)return V(s*34,137+54*sin(.76*q-.074),54*cos(.76*q-.074)-42)
  if(row){
   // Rigid suspended levers. The top of the vertical handle is 9 cm above the palm.
   const a=.497-.572*q
   return V(s*28,166-76.2*cos(a),25.68+76.2*sin(a))
  }
  const theta=pressAngle(q)
- return V(s*38,165-65*cos(theta),47+65*sin(theta))
+ return V(s*38,181-90*cos(theta),-16+90*sin(theta))
+}
+const seatTilt=extend?-.29:curl?-.24:0
+function recline(v){
+ const pivot=V(0,55,0)
+ return v.sub(pivot).applyAxisAngle(V(1,0,0),seatTilt).add(pivot)
 }
 function solveArm(s,q){
- const S=press?pressSocket(s,q):V(s*20,110,0),H=gripAt(s,q),axis=H.clone().sub(S),d=axis.length()
+ const S=press?pressSocket(s,q):recline(V(s*20,110,0)),H=gripAt(s,q),axis=H.clone().sub(S),d=axis.length()
  axis.normalize()
  // A two-link chain with an elbow pole in the movement plane.
  const pole=legsMode?V(s*.5,0,-1):press?V(s*(.68+.25*q),-.72,-.21):row?V(s*.22,-1,-.55):lat?V(s, -1,-.45):V(s*.78,-1,.04)
@@ -107,28 +115,60 @@ function solveArm(s,q){
 }
 if(fixed){
  frameParts.forEach(o=>o.visible=false)
- box([0,3,6],[9,6,82],metal)
- for(const z of [-33,44])box([0,3,z],[66,6,7],dark)
- bar([0,6,7],[0,44,7],4,silver)
- box([0,44,press?17:9],[34,7,press?45:39],pad)
+ if(!press){
+  box([0,3,6],[9,6,82],metal)
+  for(const z of [-33,44])box([0,3,z],[66,6,7],dark)
+  bar([0,6,7],[0,44,7],4,silver)
+  box([0,44,9],[34,7,39],pad)
+ }
  if(press){
-  restPose(box([0,131,-13.45],[22,24,7.7],pad)).name="HeadPad"
-  restPose(box([0,86,backPlane-4.25],[29,65,8.5],pad)).name="BackPad"
-  restPose(box([0,94,-20.3],[17,91,2.25],dark))
-  restPose(box([0,90,-23],[6,103,6],metal))
-  bar([0,40,-10],[0,39,17],3.2,dark)
-  bar([0,5,17],[0,40,17],4.3,dark)
- }else if(oh||legsMode){
-  if(oh||press){
-   box([0,press?130:126,press?-13.3:-16],[20,21,7],pad)
-   box([0,119,-22],[6,24,4],metal)
+  box([0,44,16],[35,7,43],auraFoam)
+  box([0,39,14],[32,3,39],auraCover)
+  for(const [bottom,top,width] of [[53,66,23],[65,89,31],[88,111,26],[112,137,23]]){
+   restPose(box([0,(bottom+top)/2,backPlane-4.25],[width,top-bottom,8.5],auraFoam)).name=bottom===112?'HeadPad':'BackPad'
   }
-  box([0,81,-16],[29,62,8],pad)
-  box([0,63,-22],[7,115,6],metal)
+  restPose(box([0,94,-21],[15,84,4],auraSteel))
+  trace([[0,10,-36],[0,31,-24],[0,56,-13],[0,98,-21],[0,133,-27]],3.9,auraSteel)
+  bar([0,8,18],[0,40,12],4,silver)
+  bar([0,6,19],[0,29,14],5.4,auraSteel)
+  bar([0,30,16],[0,30,26],1.4,amber)
+  for(const i of [-1,1]){
+   bar([i*13,39,28],[i*24,3,35],3.7,auraSteel)
+   box([i*24,2,35],[11,4,12],auraFoam)
+  }
+ }else if(oh){
+  for(const [y,h,w] of [[63,24,29],[91,33,32],[119,23,22]]){
+   box([0,y,-15-(y-89)*.115],[w,h,9],pad).rotation.x=-.115
+  }
+  bar([0,5,-6],[0,130,-26],4,metal)
+  bar([0,4,19],[0,41,12],4,silver)
+  bar([0,21,16],[10,21,16],1.5,amber)
+ }else if(legsMode){
+  if(extend||curl){
+   const padAt=(y,z,w,h,d,material)=>{
+    const panel=box(recline(V(0,y,z)).toArray(),[w,h,d],material)
+    panel.rotation.x=seatTilt
+   }
+   padAt(82,-16,31,63,9,pad)
+   padAt(82,-22,23,61,3,dark)
+   const root=recline(V(0,53,-25)),tip=recline(V(0,110,-25))
+   bar(root.toArray(),tip.toArray(),3.6,metal)
+   bar([0,4,-29],root.toArray(),4,metal)
+   bar([0,36,7],root.toArray(),3.5,metal)
+   for(const i of [-1,1])bar([i*12,4,-32],recline(V(i*9,83,-23)).toArray(),2.8,metal)
+  }else{
+   box([0,64,-16],[31,28,8],pad)
+   box([0,96,-16],[30,34,8],pad)
+   box([0,82,-21],[20,61,3],dark)
+   box([0,63,-22],[7,115,6],metal)
+  }
  }
  if(legsMode){
   bar([-29,43,0],[29,43,0],2,metal)
-  if(curl)bar([-23,70,33],[23,70,33],6,pad)
+  if(curl)bar([-24,70,33],[24,70,33],2,silver)
+  for(const i of [-1,1]){
+   if(curl)bar([i*2,70,33],[i*22,70,33],6,pad)
+  }
   for(const s of [-1,1]){
    bar([s*29,43,0],[s*29,54,0],2,metal)
    if(curl)bar([s*23,70,33],[s*26,45,44],2,metal)
@@ -138,16 +178,20 @@ if(fixed){
  if(row){
   box([0,4,64],[8,7,55],metal)
   box([0,88,87],[7,166,8],metal)
-  box([0,173,56],[8,7,69],metal)
+  trace([[0,155,87],[0,172,81],[0,177,53],[0,173,25]],4,metal)
   box([0,173,25.68],[90,7,7],metal)
   box([0,94,20],[21,31,7],pad)
+  bar([0,94,24],[0,94,37],3,silver)
+  bar([0,94,36],[0,94,87],4,metal)
+  bar([0,94,38],[6,94,38],1.7,mint)
   box([0,54,26],[6,99,6],metal)
  }
  if(lat){
-  bar([-25,65,33],[25,65,33],5,pad)
+  bar([-26,65,33],[26,65,33],2,silver)
+  for(const i of [-1,1])bar([i*3,65,33],[i*24,65,33],6,pad)
   box([0,35,39],[5,60,5],metal)
   box([0,97,91],[7,192,7],metal)
-  box([0,192,56],[7,6,76],metal)
+  trace([[0,178,91],[0,192,80],[0,196,44],[0,192,21]],4,metal)
   bar([-4,189,21],[4,189,21],6,dark)
   rod(()=>V(0,189,21),q=>V(0,172-51*q,21),.7,silver)
   const cross=(i,q)=>gripAt(i,q).setX(i*25).setY(172-51*q)
@@ -155,34 +199,76 @@ if(fixed){
   for(const i of [-1,1])rod(q=>cross(i,q),q=>gripAt(i,q).add(V(i*12,-4,0)),1.7,rubber)
  }
  if(press){
-  box([0,165,-27],[118,6,8],metal)
-  box([0,165,-41],[7,6,32],metal)
-  box([0,4,-46],[53,7,36],dark)
-  box([0,164,-54],[51,8,15],dark)
-  bar([0,8,-54],[0,160,-54],.6,rubber)
-  stack.forEach(plate=>{plate.visible=true;plate.position.z=-54})
-  for(const s of [-1,1]){
-   bar([s*22,6,-54],[s*22,162,-54],3.1,metal)
-   bar([s*10,7,-54],[s*10,160,-54],.94,silver)
-   box([s*16,3,-30],[6,6,60],dark)
+  // Low rounded selector enclosure, open space above it and a swept rear mast.
+  stack.forEach(o=>{o.visible=true;o.position.z=99})
+  box([0,4,99],[48,7,28],auraCover)
+  box([0,63,109],[39,117,4],auraCover)
+  box([0,68,86],[37,103,3],auraSteel)
+  box([0,111,83],[27,14,2],auraCover)
+  bar([0,74,99],[0,133,99],.7,rubber)
+  bar([-23,181,-16],[23,181,-16],4.4,auraCover)
+  bar([-26,10,-42],[26,10,-42],4,auraSteel)
+  for(const i of [-1,1]){
+   const u=i*20
+   bar([i*10,5,99],[i*10,132,99],1.1,silver)
+   box([u,61,99],[4,114,21],auraSteel)
+   trace([[u,4,104],[u,103,104],[u,134,101],[u,141,93],[u,133,85],[u,102,82],[u,7,82]],3.8,auraSteel)
+   bar([u,4,99],[u,4,106],5,auraCover)
+   box([i*23,13,21],[7,8,128],auraSteel)
+   box([i*23,13,85],[9,10,10],auraCover)
+   trace([[i*23,3,-43],[i*23,118,-43],[i*22,157,-39],[i*20,176,-27],[i*18,181,-16]],4.1,auraSteel)
+   box([i*23,2,-43],[12,4,13],auraFoam)
+   // Side tie below arm height.
+   box([i*23,76,21],[6,9,128],auraSteel)
+   for(const y of [13,76])for(const z of [-36,78]){
+    box([i*26,y,z],[1,8,13],auraCover)
+    for(const dz of [-4,4])bar([i*26,y,z+dz],[i*27,y,z+dz],1,silver)
+   }
+   for(const z of [-41,81])bar([i*21,76,z],[i*27,76,z],1.5,silver)
+   bar([i*20,153,-37],[i*15,176,-15],3.1,auraCover)
+   bar([i*17,152,-37],[i*25,152,-37],6,auraCover)
   }
+  trace([[-21,132,92],[0,138,92],[21,132,92]],5,auraSteel)
+  box([0,128,95],[38,11,19],auraCover)
+  for(const i of [-1,1]){
+   box([i*22,68,98],[2,101,15],auraCover)
+   for(const y of [33,57,97])bar([i*22,y,95],[i*24,y,95],1.3,silver)
+   bar([i*22,52,100],[i*25,52,100],2,amber)
+  }
+  bar([-22,44,64],[22,44,64],3,auraSteel)
+  bar([-16,44,64],[16,44,64],12,auraFoam)
+  bar([0,13,86],[0,44,64],3.6,auraSteel)
+  for(const i of [-1,1])bar([i*15,44,64],[i*17,44,64],11,auraCover)
+  bar([0,12,86],[0,12,16],4,auraSteel)
  }
  for(const s of [-1,1]){
   const grip=q=>gripAt(s,q)
   const along=lat?V(s,-1/3,0):press?V(s,0,0):row?V(0,1,0):V(0,0,1)
   const off=n=>q=>grip(q).addScaledVector(along,n)
-  rod(off(-9),off(10),1.8,rubber)
-  rod(off(9),off(11),2,mint)
+  if(!press)rod(off(-9),off(10),1.8,rubber)
+  if(!press)rod(off(9),off(11),2,mint)
   if(lat||legsMode)continue
   if(press){
-   // A single rigid bent lever swings about a machined pivot above each grip.
-   box([s*56,165,10],[6,6,78],metal)
-   bar([s*50,165,47],[s*62,165,47],5.3,dark)
-   bar([s*62,165,47],[s*63,165,47],3.4,silver)
-   const lever=new T.Group();lever.name="PressPivot"+s;scene.add(lever);lever.position.set(s*56,165,47)
-   trace([[0,0,0],[s*5,-9,0],[s*6,-29,0],[s*6,-48,0],[s*4,-61,0],[0,-65,0],[-s*7,-65,0]],2.3,metal,lever)
-   bar([-s*7,-65,0],[-s*11,-65,0],2.1,silver,2.1,lever)
-   bar([-s*11,-65,0],[-s*12,-65,0],2.25,dark,2.25,lever)
+   // A single transverse arch. The crown sits below the short central yoke.
+   // Coordinates are in the axle frame. Rotation preserves left/right spacing.
+   const lever=new T.Group()
+   lever.name='AuraPressArm'+s;scene.add(lever)
+   lever.position.set(0,181,-16)
+   const local=(x,y,z)=>[s*x,y*cos(.46)-z*sin(.46),y*sin(.46)+z*cos(.46)]
+   const point=(x,y,z)=>local(x,y-90*cos(.46),z+90*sin(.46))
+   bar(local(7,0,0),local(7,-15,21),2.8,auraSteel,2.8,lever)
+   bar([s*4,0,0],[s*10,0,0],4.7,auraCover,4.7,lever)
+   const arch=trace([local(0,-15,21),local(15,-17,21.5),local(30,-23,23),
+    local(43,-34,26),local(52,-49,30),local(57,-66,35),point(60,-5,0)],3.15,auraSteel,lever)
+   arch.name='AuraArch'
+   bar(point(60,-5,0),point(60,-6,0),3.2,auraCover,3.2,lever)
+   // Both grip options are rigidly attached to the same arch.
+   const grip=bar(point(59,0,0),point(31,0,0),1.8,auraFoam,1.8,lever)
+   grip.name='AuraGrip'
+   trace([point(31,0,0),point(29,-1,0),point(28,-3,0),point(28,-16,0)],1.8,auraFoam,lever)
+   bar(point(28,-16,0),point(28,-18,0),1.9,silver,1.9,lever)
+   bar([s*14,181,-16],[s*23,181,-16],5,auraCover)
+   bar([s*23,181,-16],[s*24,181,-16],2,silver)
    movables.push(q=>lever.rotation.x=-pressAngle(q))
   }else if(row){
    const pivot=V(s*41,175,25.68)
@@ -194,11 +280,197 @@ if(fixed){
    box([s*19,-.1,60],[17,2,29],rubber)
    bar([s*19,1,55],[s*19,4,44],2,metal)
   }else{
+   if(oh){
+    const pivot=V(s*36,137,-51)
+    trace([[s*29,4,-41],[s*29,86,-51],[s*29,112,-53],[s*35,128,-51],[s*36,137,-51]],4,metal)
+    bar([s*29,4,-41],[0,4,-28],4,metal)
+    bar([s*29,92,-51],[0,92,-51],4,metal)
+    bar([s*29,137,-51],[0,137,-51],4,dark)
+    bar([s*28,137,-51],[s*39,137,-51],12,dark)
+    bar([s*39,137,-51],[s*41,137,-51],4,silver)
+    rod(()=>pivot,off(-9),3.2,metal)
+    rod(off(-9),q=>off(-9)(q).setX(s*51),2.5,metal)
+    rod(q=>off(-9)(q).setX(s*42),q=>off(-9)(q).setX(s*54),2,rubber)
+    bar([s*29,86,-51],[s*46,73,-47],3,metal)
+    continue
+   }
    box([s*34,89,-26],[6,172,6],metal)
    box([s*17,4,-26],[35,6,6],dark)
    rod(q=>grip(q).setZ(-26),off(-9),2.6,silver)
   }
  }
+}
+
+if(oh){
+ bar([0,3,-28],[0,90,-51],4,metal)
+ bar([0,92,-51],[0,92,-18],4,metal)
+ stack.forEach(o=>{o.visible=true;o.position.x=-82;o.position.z=43})
+ for(const side of [-1,1]){
+  const x=-82+side*20
+  bar([x,4,43],[x,151,43],4,metal)
+  bar([-82+side*11,5,43],[-82+side*11,150,43],1,silver)
+  box([x,4,43],[11,7,29],rubber)
+ }
+ trace([[-102,150,43],[-100,163,43],[-82,169,43],[-64,163,43],[-62,150,43]],4,dark)
+ box([-82,78,35],[39,149,4],dark)
+ bar([-82,4,43],[0,4,5],4,metal)
+ bar([-82,73,43],[-46,73,-47],4,metal)
+ bar([-46,73,-47],[46,73,-47],4,metal)
+ rod(q=>V(-82,78+38*q,43),()=>V(-82,159,43),.8,rubber)
+}
+// Visible selector tower, carriage, cable return and floor anchors.
+if(extend||curl){
+ // Aura G3-S71 and G3-S72 have a lateral selector, clear of the backrest.
+ const x=extend?-58:-63,z=extend?26:14
+ stack.forEach(o=>{o.visible=true;o.position.set(x,o.position.y,z)})
+ bar([x,4,z],[0,4,6],4,metal)
+ box([x,67,z-10],[42,128,4],dark)
+ for(const side of [-1,1]){
+  bar([x+side*21,4,z],[x+side*21,121,z],3.6,metal)
+  bar([x+side*11,5,z],[x+side*11,132,z],1,silver)
+  box([x+side*21,4,z],[11,7,29],rubber)
+  bar([side*26,32,47],[side*26,56,47],3,metal)
+  bar([side*26,32,47],[0,32,7],3,metal)
+ }
+ trace([[x-21,121,z],[x-18,134,z],[x-11,140,z],[x,142,z],[x+11,140,z],[x+18,134,z],[x+21,121,z]],4,dark)
+ rod(q=>V(x,78+38*q,z),()=>V(x,133,z),.7,rubber)
+ bar([x,56,z],[-26,56,47],4,metal)
+ box([x,108,z+5],[34,39,6],auraCover)
+ box([x,112,z+9],[25,14,2],dark)
+ box([x,115,z+10],[16,1,1],silver)
+ for(const side of [-1,1]){
+  const dx=x+side*21
+  trace([[dx,5,z+7],[dx,109,z+7],[dx,121,z+4],[dx,129,z]],2.3,auraCover)
+  bar([side*16,41,26],[side*26,6,40],3,auraSteel)
+  bar([side*29,54,0],[side*29,54,19],2,rubber)
+ }
+ if(extend){
+  trace([[-37,69,z],[-33,63,43],[-31,56,47]],4,auraSteel)
+  bar([-32,56,47],[-27,56,47],12,dark)
+  bar([-34,56,47],[-32,56,47],3,amber)
+ }else{
+  trace([[-40,70,z],[-36,79,23],[-34,80,36],[-27,73,45],[-26,56,47]],3.6,auraSteel)
+  bar([-29,55,47],[-26,55,47],10,dark)
+ }
+ if(curl){
+  trace([[-26,56,47],[-26,74,45],[-26,75,33],[26,75,33],[26,56,47]],2.6,metal)
+  for(const side of [-1,1])bar([side*23,75,33],[side*23,86,45],2,rubber)
+ }else{
+  bar([-26,56,47],[-27,49,30],4,metal)
+  bar([-27,49,30],[-27,47,26],3,amber)
+ }
+}
+if(fixed&&!press&&!oh&&!extend&&!curl){
+ const z=pull?106:-49,top=lat?192:row?173:oh?170:140
+ const direction=pull?1:-1
+ trace([[-22,top-15,z],[-20,top,z],[0,top+5,z],[20,top,z],[22,top-15,z]],4,dark)
+ for(const side of [-1,1]){
+  if(oh)trace([[side*22,79,z],[side*32,103,-36],[side*34,122,-26]],3.7,metal)
+  if(pull)bar([side*21,top-40,z],[0,top-2,row?78:80],2.8,metal)
+  if(hipMode){
+   bar([side*9,32,2],[side*25,38,-5],3,metal)
+   bar([side*25,38,-5],[side*25,55,12],2.5,metal)
+   bar([side*25,55,12],[side*25,55,26],2,rubber)
+  }
+ }
+ if(!press){
+  box([0,4,z],[52,7,25],dark)
+  box([0,4,(z+6)/2],[8,6,Math.abs(z-6)],metal)
+  box([0,top,z],[50,7,16],dark)
+  stack.forEach(p=>{p.visible=true;p.position.z=z})
+  for(const side of [-1,1]){
+   bar([side*22,6,z],[side*22,top,z],3,metal)
+   bar([side*10,6,z],[side*10,top,z],1,silver)
+   box([side*22,top/2,z+direction*6],[4,top-8,5],dark)
+   box([side*22,3,z],[11,6,28],rubber)
+  }
+  const end=lat?91:row?87:oh?-26:-22
+  box([0,top,(end+z)/2],[7,6,Math.abs(end-z)+5],metal)
+  if(legsMode)box([0,129,-22],[7,24,6],metal)
+  if(oh){
+   box([0,170,-26],[73,6,7],metal)
+   for(const s of [-1,1]){
+    bar([s*34,123,-26],[s*34,176,-26],1.5,silver)
+    rod(q=>V(s*34,129+39*q,-26),q=>V(s*34,137+39*q,-26),4.6,dark)
+   }
+  }
+  rod(q=>V(0,78+38*q,z),()=>V(0,top-6,z),.68,rubber)
+  bar([0,top-6,z],[0,top-6,end],.7,rubber)
+  if(legsMode){
+   bar([0,top-6,end],[0,32,end],.7,rubber)
+   bar([0,32,end],[0,32,hipMode?2:47],.8,rubber)
+   bar([-26,32,hipMode?2:47],[26,32,hipMode?2:47],2.6,metal)
+   for(const s of [-1,1]){
+    const x=s*(hipMode?9:26),d=hipMode?2:47
+    bar([x,32,d],[x,52,d],3,metal)
+    bar([x-3,52,d],[x+3,52,d],5,dark)
+    bar([x-4,52,d],[x+4,52,d],2,mint)
+   }
+  }
+ }
+ for(const s of [-1,1]){
+  for(const end of [-33,44])box([s*30,3,end],[10,6,11],rubber)
+  box([s*21,top-6,z],[6,4,10],silver)
+ }
+ bar([-3,top-6,z],[3,top-6,z],5,dark)
+ bar([-4,top-6,z],[4,top-6,z],2,silver)
+ bar([0,8,7],[0,30,7],5.5,dark)
+ bar([0,30,7],[0,32,7],5.8,mint)
+ for(const h of [34,37,40])bar([0,h,10],[0,h,11.5],.8,rubber)
+}
+
+// Separate the guide channels and the rear guard from the lifted stack.
+if(!press&&!oh&&!extend&&!curl){
+ const z=fixed?(pull?106:-49):rearMode?86:-46
+ const height=fixed?(lat?192:row?173:oh?170:press?165:140):165
+ const sign=Math.sign(z)
+ for(const side of [-1,1]){
+  box([side*19,height/2,z],[2,height-9,15],dark)
+  bar([side*18,7,z-sign*8],[side*18,height-5,z-sign*8],.7,silver)
+  box([side*21,4,z],[12,7,22],rubber)
+  bar([side*20,6,z],[side*20,33,z-sign*1],3,metal)
+  bar([side*20,6,z-sign*17],[side*20,34,z],2.5,metal)
+  box([side*20,4,z-sign*9],[7,6,24],metal)
+ }
+ box([0,height/2,z+sign*9],[38,height-8,2],dark)
+ for(let k=0;k<5;k++)box([0,height-14-3*k,z+sign*10],[24,1,1],rubber)
+ stack.forEach(plate=>{
+  const hole=bar([0,0,0],[0,0,1],.77,silver)
+  plate.add(hole);hole.position.set(0,0,-sign*7)
+ })
+}
+const selectorPin=bar([0,0,-10],[0,0,10],1.35,press?amber:mint)
+stack[15].add(selectorPin)
+selectorPin.position.set(0,0,0)
+if(!fixed){
+ const mirror=rearMode?86:-46
+ box([0,4,mirror],[51,7,17],dark)
+ box([0,4,mirror/2],[8,7,Math.abs(mirror)],metal)
+ box([0,165,mirror/2],[8,6,Math.abs(mirror)],metal)
+ for(const side of [-1,1]){
+  box([side*22,81,mirror],[4,157,6],metal)
+  bar([side*22,6,mirror],[side*22,40,mirror*.75],2.5,metal)
+ }
+ for(const side of [-1,1]){
+  const z=mirror+(rearMode?10:-10)
+  trace([[side*24,5,z],[side*24,139,z],[side*21,160,z],[side*9,165,z]],2.8,metal)
+  box([side*23,76,mirror],[3,135,19],dark)
+  bar([side*23,9,mirror],[side*23,9,0],2.6,metal)
+ }
+ box([0,166,mirror],[47,7,21],dark)
+ // Mount the overhead fly pivots to the crossbar, leaving the backrest reversible.
+ for(const s of [-1,1]){
+  bar([s*20,155,0],[s*20,166,0],3.8,metal)
+  box([s*20,154,0],[10,4,10],dark)
+  box([s*20,168,0],[7,3,7],silver)
+  bar([s*20,161,0],[s*20,164,0],16,dark)
+  for(let n=-4;n<=4;n++){
+   const x=s*(20+13*cos(n*.32)),z=13*sin(n*.32)
+   bar([x,164,z],[x,164.4,z],1,rubber)
+  }
+  bar([s*33,164,0],[s*33,168,0],1.6,mint)
+ }
+ bar([0,9,10],[0,31,10],5,dark)
 }
 
 // Hip yaw carries the entire leg. Knee flexion carries shoe and roller together.
@@ -224,6 +496,13 @@ function seatedLeg(s){
   bar([-s*9,-34,z],[s*16,-34,z],5.7,pad,5.7,shin)
   bar([s*16,-34,z],[s*16,0,0],2.2,metal,2.2,shin)
   bar([s*14,0,0],[s*19,0,0],4,mint,4,shin)
+  if(s===1){
+   bar([28,56,47],[32,56,47],14,dark)
+   bar([32,56,47],[33,56,47],10,metal)
+   bar([33,56,47],[35,56,47],4,mint)
+   bar([30,32,47],[30,56,47],3,metal)
+   bar([26,32,47],[30,32,47],3,metal)
+  }
   bar([s*26,5,34],[s*26,56,47],2.5,metal)
  }
  movables.push(q=>{
@@ -477,7 +756,7 @@ const knurl=texture(c=>{
 knurl.wrapT=T.RepeatWrapping;knurl.repeat.y=3
 steelGrip.map=knurl;steelGrip.bumpMap=knurl;steelGrip.bumpScale=.055
 
-const fixedJ={sh:V(0,110,0),hip:V(0,55,0),hd:V(0,133,0),forward:V(0,0,1)}
+const fixedJ={sh:recline(V(0,110,0)),hip:V(0,55,0),hd:recline(V(0,133,0)),forward:V(0,0,1).applyAxisAngle(V(1,0,0),seatTilt)}
 function fixedTone(...names){
  const [main,assist]=row?[['midback'],['lats','biceps','reardelt']]:lat?[['lats'],['midback','biceps']]:oh?[['frontdelt','sidedelt'],['triceps']]:extend?[['quads'],[]]:curl?[['hams'],['calves']]:hipMode?[outward?['abductors','glutes']:['adductors'],[]]:rearMode?[['reardelt'],['midback']]:[['chest'],['frontdelt']]
  return names.some(n=>main.includes(n))?1:names.some(n=>assist.includes(n))?2:0
@@ -578,12 +857,19 @@ for(let s of [-1,1]){
  scap.renderOrder=8;scaps.push(scap)
   let lever=new T.Group();scene.add(lever);levers.push(lever);lever.position.set(...shoulder)
  orb([0,45,64],[3.1,3.1,3.1],metal,lever)
- bar([0,45,0],[0,45,64],3.3,metal,2.6,lever)
- bar([0,45,64],[0,7,64],2.6,metal,2,lever)
+ trace([[0,45,0],[0,45,22],[0,48,31],[0,48,55],[0,45,64]],3,metal,lever)
+ trace([[0,45,64],[0,36,62],[0,19,69],[0,7,64]],2.4,metal,lever)
+ bar([0,4,64],[-s*14,4,64],1.6,rubber,1.6,lever)
  bar([0,9,64],[0,-20,64],1.65,steelGrip,1.65,lever)
  for(let y of [-18.5,-17.9,8.1,8.7])bar([0,y,64],[0,y+.23,64],1.76,silver,1.76,lever)
  for(let y of [9,-20])bar([0,y,64],[0,y+1.7,64],2,mint,2,lever)
  lever.children.slice(0,3).forEach(el=>{el.material=metal.clone();el.material.transparent=true;overhead.push(el)})
+ if(!fixed){
+  bar([-4,45,64],[4,45,64],4.2,dark,4.2,lever)
+  bar([-4.3,45,64],[4.3,45,64],2.1,silver,2.1,lever)
+  bar([0,4,64],[-s*13,4,64],1.75,rubber,1.75,lever)
+  bar([-s*13,4,64],[-s*15,4,64],2,silver,2,lever)
+ }
  if(fixed){
   lever.visible=false
  }
@@ -597,6 +883,7 @@ for(let s of [-1,1]){
  thumb.rotation.x=bad&&part===4?-.77:0
  if(fixed){
   const pose=solveArm(s,q)
+  if(seatTilt)shoulder=pose.S.toArray()
   e=pose.E.toArray();h=pose.H.toArray()
   hand.position.copy(pose.H)
   const y=press||lat?V(-s,0,0):row?V(0,1,0):V(0,0,-1)
@@ -616,13 +903,14 @@ for(let s of [-1,1]){
 }
 
 let speed=1;$("#speed").onclick=()=>{speed=speed===1?.5:1;$("#speed").textContent=speed+"×"};
+const orbit=Studio.orbit(stage)
 const bases=frameParts.map(o=>o.position.z)
 window.changeMode=()=>{time=0;angle=0;anatomy=!rearMode;$('#view').textContent=rearMode?'斜後方 ↻':'斜前方 ↻';avatar?.paint();frameParts.forEach((o,i)=>{let z=bases[i];o.position.z=rearMode?(z<=-33?40-z:z<0?-z+6:z):z})}
 let part=7,bad=false,running=!matchMedia('(prefers-reduced-motion: reduce)').matches,angle=0,time=0,last=performance.now()
 $('#play').onclick=()=>{$('#play').textContent=(running=!running)?'Ⅱ 暫停':'▶ 播放'}
-$('#view').onclick=()=>{angle=(angle+1)%3;$('#view').textContent=(rearMode?['斜後方','背面','俯視']:['斜前方','正面','俯視'])[angle]+' ↻'}
+$('#view').onclick=()=>{orbit.reset();angle=(angle+1)%3;$('#view').textContent=(rearMode?['斜後方','背面','俯視']:['斜前方','正面','俯視'])[angle]+' ↻'}
 new ResizeObserver(()=>{cam.aspect=stage.clientWidth/stage.clientHeight;cam.updateProjectionMatrix();r.setSize(stage.clientWidth,stage.clientHeight)}).observe(stage)
-const labels=press?['斜前方','側面','胸肌特寫','全景']:hipMode?['斜前方','俯視','正面']:pull?['斜後方','側面','斜前方']:['斜前方','側面','正面']
+const labels=press?['全景','側面','正面','胸肌特寫']:hipMode?['斜前方','俯視','正面']:pull?['斜後方','側面','斜前方']:['斜前方','側面','正面']
 const cues={extend:['吐氣伸膝','吸氣放下'],curl:['吐氣勾回','吸氣回伸'],out:['吐氣打開','吸氣回收'],in:['吐氣內夾','吸氣打開'],press:['吐氣推胸','吸氣收回'],lat:['吐氣下拉','吸氣回伸'],row:['吐氣後拉','吸氣回伸'],oh:['吐氣上推','吸氣放下']}
 const seek=document.querySelector('#seek')
 const period=5000
@@ -647,18 +935,20 @@ function tick(now){
  let a=rearMode?[2.55,pi,3.08][angle]:[.54,0,.06][angle],p=[.21,.09,1.24][angle],target=V(0,angle===2?103:91,angle===2?26:13)
  if(fixed){
   a=(pull?[2.48,1.5,.58]:[.74,1.5,0])[angle]
-  p=.1;target.set(0,lat?99:oh?90:85,lat?18:15)
+  if(oh)a=[0.87,1.57,0][angle]
+  p=oh?.043:.1;target.set(0,lat?99:oh?90:85,lat?18:row?35:15)
  }
  if(press){
-  a=[.53,1.52,0,.75][angle];p=[.035,.065,.03,.095][angle]
-  target.set(0,angle===3?85:angle===2?105:102,angle===1?24:14)
+  a=[.84,1.57,0,.12][angle];p=[.095,.065,.03,.035][angle]
+  target.set(0,angle===3?105:92,angle===3?14:31)
  }
  if(legsMode){
-  a=(hipMode?[.44,0,0]:curl?[1.32,1.57,.5]:[1.03,1.57,.31])[angle]
-  p=(hipMode?[.48,1.36,.08]:curl?[.02,.09,.3]:[.17,.04,.3])[angle]
-  target.set(0,71,hipMode?14:31)
+  a=(hipMode?[.44,0,0]:curl?[.92,1.57,0]:[.84,1.57,0])[angle]
+  p=(hipMode?[.48,1.36,.08]:curl?[.16,.09,.1]:[.17,.04,.1])[angle]
+  target.set(hipMode||angle===1?0:-18,71,hipMode?14:31)
  }
- cam.position.copy(target).add(V(sin(a)*cos(p),sin(p),cos(a)*cos(p)).multiplyScalar((fixed?(legsMode?362:lat?464:oh?427:press?[205,263,193,403][angle]:408):angle===2?(rearMode?380:444):rearMode?397:437)/Math.min(1,cam.aspect)));cam.lookAt(target);r.render(scene,cam)
+ a+=orbit.yaw
+ cam.position.copy(target).add(V(sin(a)*cos(p),sin(p),cos(a)*cos(p)).multiplyScalar((orbit.yaw&&angle!==3?Math.max(press?495:460,lat?510:0):(fixed?(legsMode?393:lat?484:oh?447:press?[486,467,482,193][angle]:row?464:408):angle===2?(rearMode?380:444):rearMode?397:437))/Math.min(1,cam.aspect)));cam.lookAt(target);r.render(scene,cam)
  $('#track').style.width=(time/50)+'%';$('#phase').textContent=rearMode?(time<2000?'← 吐氣展開 →':'→ 吸氣回前 ←'):time<2000?'→  吐氣夾胸  ←':'←  吸氣打開  →'
  if(fixed)$('#phase').textContent=pull&&time>=2000&&time<2650?'停一下':cues[exercise][time<2000?0:1]
  requestAnimationFrame(tick)
@@ -667,7 +957,7 @@ window.changeMode();
 if(fixed){
  anatomy=press
  const setAngle=()=>{$('#view').textContent=labels[angle]+' ↻'}
- $('#view').onclick=()=>{angle=(angle+1)%labels.length;setAngle()}
+ $('#view').onclick=()=>{orbit.reset();angle=(angle+1)%labels.length;setAngle()}
  setAngle()
 }
 if(!running)$('#play').textContent='▶ 播放';

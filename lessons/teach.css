@@ -173,3 +173,11 @@
 .teach .side-demo{margin:8px 0 14px}
 .teach .side-demo summary{cursor:pointer;color:var(--sel);font-size:15px;padding:10px 0;text-align:center}
 
+
+/* Keep the full demonstration visible above navigation and the plan action. */
+.teach ~ .addbar{position:static}
+.teach .zoomGear{display:block;margin:4px 0 8px auto;font:600 14px system-ui;color:#126656;background:#e0f2ec;border:0;border-radius:22px;padding:9px 14px;cursor:pointer}
+body:has(.expandedGear){overflow:hidden}
+.teach .demo3d.expandedGear{position:fixed;inset:0;z-index:1100;width:100%;height:100%;height:100dvh;min-height:0;box-sizing:border-box;padding:calc(48px + env(safe-area-inset-top)) 0 env(safe-area-inset-bottom);border-radius:0;background:#edf5f3;aspect-ratio:auto}
+.teach .zoomGear.closeGear{position:fixed;top:env(safe-area-inset-top);right:14px;z-index:1101;background:#14685c;color:white}
+.teach .gearViewTools{display:flex;align-items:center;gap:6px;color:#546e68;font-size:13px;margin:4px 0}.teach .gearViewTools .zoomGear{margin-block:4px}

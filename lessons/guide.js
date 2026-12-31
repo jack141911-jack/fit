@@ -21,7 +21,7 @@ window.GUIDE=(()=>{
   return !!(g?.a&&g.b&&Object.keys(g.b).some(k=>typeof g.a[k]==='number'&&Math.abs(g.a[k]-g.b[k])>1))
  }
  const models={
-  'leg-extension-machine/leg-extension':'extend','seated-leg-curl-machine/seated-leg-curl':'curl','abductor/abductor-machine':'out','adductor/adductor-machine':'in','chest-press/machine-chest-press':'press',
+  'leg-extension-machine/leg-extension':'extend','seated-leg-curl-machine/seated-leg-curl':'curl','chest-press/machine-chest-press':'press',
   'lat-pulldown-machine/lat-pulldown':'lat',
   'row-machine/machine-row':'row',
   'shoulder-press-machine/machine-shoulder-press':'oh'
@@ -62,6 +62,28 @@ window.GUIDE=(()=>{
    if(mode==='quick')root.querySelectorAll('.full video').forEach(v=>v.pause())
   }
   set(mode)
+  for(const player of root.querySelectorAll('iframe.demo3d')){
+   if(player.previousElementSibling?.classList.contains('gearViewTools'))continue
+   const btn=document.createElement('button')
+   btn.type='button'
+   btn.className='zoomGear'
+   const controls=document.createElement('div')
+   controls.className='gearViewTools'
+   controls.textContent='左右拖曳可旋轉'
+   controls.append(btn)
+   player.before(controls)
+   const escape=e=>{if(e.key==='Escape')expand(false)}
+   function expand(open){
+    player.classList.toggle('expandedGear',open)
+    btn.classList.toggle('closeGear',open)
+    btn.textContent=open?'×  關閉':'⛶  放大看整台器械'
+    btn.setAttribute('aria-expanded',String(open))
+    if(open)document.addEventListener('keydown',escape)
+    else document.removeEventListener('keydown',escape)
+   }
+   expand(false)
+   btn.onclick=()=>expand(!player.classList.contains('expandedGear'))
+  }
   root.querySelectorAll('button[data-mode]').forEach(el=>el.onclick=()=>set(el.dataset.mode))
   const panel=root.querySelector('.motion')
   if(!panel)return

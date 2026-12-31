@@ -690,7 +690,7 @@ roman-chair decline-ab-bench low-back-extension-machine
 rower-machine ski-machine`.split('\n').map(l => l.split(' '));
 const alike = id => [...new Set(ALIKE.filter(g => g.includes(id)).flat())].filter(i => i !== id && EQ[i]);
 // 教學頁：內容和版面在 lessons/，這裡接上今天菜單、本次紀錄、自己的照片、長得像的器材
-const photoOf = id => { const l = EQ[id].brands || [], i = l.length ? l.indexOf(nowBrand(id)) : 0; return l[i]?.pic ? i : Math.max(0, l.findIndex(b => b.pic)); };
+const photoOf = id => { const l = EQ[id].brands || [], i = l.length ? l.indexOf(nowBrand(id)) : 0; return id==='rower-machine'||l[i]?.pic ? i : Math.max(0, l.findIndex(b => b.pic)); };
 const noOne = t => `${back('找不到')}<p class="card">${t}</p>`;
 document.addEventListener('toggle',event=>{
   const panel=event.target;
@@ -767,6 +767,11 @@ const vCredits = () => `${back('資料與圖片來源')}<h2>食物資料</h2><di
 const scrolls = {}; let last = '', rid = 0;
 async function render() {
   const h = location.hash || '#/today', [, page, id] = h.split('/'), my = ++rid;
+  if (!last && page === 'eq' && EQ[id]?.brands) {
+    const selected = new URLSearchParams(location.search).get('equipmentBrand');
+    const index = EQ[id].brands.findIndex(item => item.b === selected);
+    if (selected && index >= 0) at[id] = index;
+  }
   if (last && last !== h) scrolls[last] = scrollY;
   let html;
   try { html = await ({ today: vToday, log: vLog, gym: () => vGym(), m: () => vGym(id, h.split('/')[3]), eq: () => vEq(id, h.split('/')[3]), ex: () => vEx(id, h.split('/')[3]), set: vSet, pick: () => vPick(id), credits: vCredits }[page] || vToday)(); }

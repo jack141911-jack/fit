@@ -20,6 +20,10 @@ const Studio=(()=>{
   if(i===5){m.bumpMap=grain;m.bumpScale=.065}
   return m
  })
+ // Brushed guide rods, powder-coated steel and rubber mouldings.
+ for(const [color,metalness,roughness] of [[0xc9d9dc,.65,.26],[0x456372,.42,.4],[0x142b34,.08,.72]]){
+  palette.push(new T.MeshStandardMaterial({color,metalness,roughness}))
+ }
  function lights(scene){
   scene.add(new T.HemisphereLight(0xeaf7ff,0x748991,1.07))
   for(const [x,y,z,c,k] of [[-95,160,90,0xfff3df,1.62],[86,90,-114,0x90eada,2.25],[90,18,118,0xd4ecff,.56]]){
@@ -76,7 +80,32 @@ const Studio=(()=>{
   const shadow=new T.Mesh(new T.PlaneGeometry(196,169),new T.MeshBasicMaterial({color:0x061720,alphaMap:tex,transparent:true,opacity:.85,depthWrite:false}))
   shadow.rotation.x=-Math.PI/2;shadow.position.copy(disk.position);shadow.position.y+=.02;scene.add(shadow)
  }
- return {palette,lights,shape,rounded,floor}
+ function orbit(stage){
+  let offset=0,drag=null
+  const api={get yaw(){return offset},reset(){offset=0;drag=null}}
+  if(!stage.addEventListener)return api
+  stage.style.touchAction='pan-y pinch-zoom'
+  stage.style.cursor='grab'
+  stage.setAttribute('aria-label','左右拖曳旋轉器械，按方向鍵也能旋轉')
+  stage.tabIndex=0
+  stage.addEventListener('pointerdown',e=>{
+   if(e.button!==0||!e.isPrimary)return
+   drag={id:e.pointerId,x:e.clientX,angle:offset}
+   stage.setPointerCapture(e.pointerId);stage.style.cursor='grabbing'
+  })
+  stage.addEventListener('pointermove',e=>{
+   if(drag?.id===e.pointerId)offset=drag.angle+(drag.x-e.clientX)*2*Math.PI/Math.max(260,stage.clientWidth)
+  })
+  stage.addEventListener('lostpointercapture',()=>{drag=null;stage.style.cursor='grab'})
+  stage.addEventListener('keydown',e=>{
+   if(e.key==='Home')api.reset()
+   else if(e.key==='ArrowLeft'||e.key==='ArrowRight')offset+=(e.key==='ArrowLeft'?-1:1)*Math.PI/12
+   else return
+   e.preventDefault()
+  })
+  return api
+ }
+ return {palette,lights,shape,rounded,floor,orbit}
 })()
 
 Studio.anatomy=scene=>{
